@@ -25,9 +25,7 @@ export default function BtmHeader() {
   
   const isAdmin = Boolean(
     user?.roles?.some(r => r.toLowerCase() === 'admin') ||
-    user?.Roles?.some(r => r.toLowerCase() === 'admin') ||
-    user?.email?.toLowerCase() === 'fadykaiser2004@gmail.com' ||
-    user?.email?.toLowerCase() === 'admin@demo.store'
+    user?.Roles?.some(r => r.toLowerCase() === 'admin')
   );
 
   const location = useLocation();

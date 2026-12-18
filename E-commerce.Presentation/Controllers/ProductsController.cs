@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using E_commerce.ServicesAbstraction;
 using E_commerce.Shared;
 using E_commerce.Shared.DTOs.ProductDTOs;
@@ -11,6 +12,7 @@ namespace E_commerce.Presentation.Controllers
     /// Responses are cached in memory for a few minutes ("Catalog" policy, set up in the Web project):
     /// this replaced the Redis cache, so the API no longer needs a Redis server.
     /// </summary>
+    [AllowAnonymous]
     [OutputCache(PolicyName = CatalogCachePolicy)]
     public class ProductsController : ApiBaseController
     {

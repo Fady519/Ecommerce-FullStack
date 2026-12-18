@@ -15,20 +15,8 @@ export default function Login() {
 
   const from = location.state?.from?.pathname || "/";
 
-  // Fast One-Click Demo Admin Login for Recruiter / Reviewer convenience
-  const handleAdminQuickLogin = async () => {
-    setIsSubmitting(true);
-    try {
-      const user = await login("fadykaiser2004@gmail.com", "***REMOVED***");
-      toast.success(`Welcome Admin, ${user.displayName}!`);
-      navigate("/admin", { replace: true });
-    } catch (err) {
-      toast.error(err.message || "Failed to auto-login as Admin.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
+  // Reviewers can try the shop as a customer without signing up. There is no admin shortcut:
+  // the admin account is private, so nobody can change the live catalog or orders.
   const handleCustomerQuickLogin = async () => {
     setIsSubmitting(true);
     try {
@@ -109,20 +97,10 @@ export default function Login() {
         </form>
 
         <div className="quick_login_divider">
-          <span>OR QUICK DEMO ACCESS</span>
+          <span>OR TRY THE DEMO</span>
         </div>
 
         <div className="quick_login_actions">
-          <button 
-            type="button" 
-            className="quick_admin_btn" 
-            onClick={handleAdminQuickLogin}
-            disabled={isSubmitting}
-            title="Log in directly as Administrator"
-          >
-            ⚡ Login as Admin (1-Click)
-          </button>
-          
           <button 
             type="button" 
             className="quick_customer_btn" 
@@ -130,7 +108,7 @@ export default function Login() {
             disabled={isSubmitting}
             title="Log in directly as Customer"
           >
-            👤 Demo Customer
+            👤 Continue as demo customer
           </button>
         </div>
 

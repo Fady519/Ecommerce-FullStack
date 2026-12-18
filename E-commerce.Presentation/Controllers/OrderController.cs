@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using E_commerce.ServicesAbstraction;
 using E_commerce.Shared.DTOs.OrderDTOs;
 using Microsoft.AspNetCore.Authorization;
@@ -22,6 +23,7 @@ namespace E_commerce.Presentation.Controllers
 
         [Authorize]
         [HttpPost]
+        [EnableRateLimiting(AuthPolicies.CheckoutRateLimit)]
         public async Task<ActionResult<OrderToReturnDTO>> CreateOrder(OrderDTO orderDTO)
         {
             var Result = await _orderService.CreateOrderAsync(orderDTO, GetUserIdFromToken(), GetEmailFromToken());
@@ -46,6 +48,7 @@ namespace E_commerce.Presentation.Controllers
 
 
         
+        [AllowAnonymous]
         [HttpGet("DeliveryMethods")]
         public async Task<ActionResult<IEnumerable<DeliveryMethodDTO>>> GetDeliverMethods()
         {

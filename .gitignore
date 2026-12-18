@@ -372,3 +372,7 @@ publish-api/
 # appsettings.Production.example.json shows the shape.
 E-Commerce.Web/appsettings.Production.json
 /_deploy/
+
+# Local only
+/_backups/
+docs/ROADMAP.pdf

@@ -7,7 +7,6 @@
 <div align="center">
 
 [![Live Demo](https://img.shields.io/badge/🌐%20Live%20Storefront-Visit%20Now-0284C7?style=for-the-badge&logo=vercel&logoColor=white)](https://ecommerce-full-stack-nine.vercel.app)
-[![Swagger API](https://img.shields.io/badge/⚡%20Swagger%20API-Explore%20Endpoints-2563EB?style=for-the-badge&logo=swagger&logoColor=white)](https://ecommercesolution.runasp.net/swagger/index.html)
 [![GitHub Repo](https://img.shields.io/badge/GitHub-Source%20Code-181717?style=for-the-badge&logo=github)](https://github.com/Fady519/Ecommerce-FullStack)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Fady%20Kaiser-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/fady-kaiser/)
 [![Portfolio](https://img.shields.io/badge/Portfolio-Visit%20Now-6366F1?style=for-the-badge)](https://fady519.github.io/Portfolio-Fady/)
@@ -21,6 +20,9 @@
 ## 🛍️ A full-stack E-Commerce platform — not just CRUD.
 **Onion Architecture · ASP.NET Core 10 Web API · React 19 · SQL Server · Output Caching · Stripe (test mode) + Cash on Delivery · Role-Based Access Control · Admin Console**
 
+Built and hardened like a production shop: every endpoint is private unless it is listed as public, stock can't be oversold,<br/>
+uploads are validated by their real content, and the API is rate limited, health-checked and sends strict security headers.
+
 </div>
 
 ---
@@ -30,7 +32,7 @@
 <div align="center">
 
 > 🔗 **Storefront:** [ecommerce-full-stack-nine.vercel.app](https://ecommerce-full-stack-nine.vercel.app)  
-> 🔗 **Swagger API Docs:** [ecommercesolution.runasp.net/swagger](https://ecommercesolution.runasp.net/swagger/index.html)
+> 🧪 **Try it:** on the login page choose **Continue as demo customer**, or sign up with any email.
 
 </div>
 
@@ -43,7 +45,7 @@
 ### 3. Admin Console: Sales, Orders & Stock
 ![Admin Dashboard](docs/screenshots/03_admin_dashboard.png)
 
-### 4. Interactive Swagger OpenAPI Specification (Live on MonsterASP)
+### 4. Swagger / OpenAPI docs (local development)
 ![Swagger API](docs/screenshots/04_swagger_api.png)
 
 ---
@@ -53,15 +55,17 @@
 | Feature | Description |
 |---|---|
 | 🏗️ **Onion Architecture** | Separation of concerns across Domain, Persistence, Services, Services Abstraction and Presentation layers |
-| 🔐 **Role-Based Access Control (RBAC)** | ASP.NET Core Identity with JWT Bearer tokens and role-based policies for `Admin` and `Customer`, account lockout and login rate limiting |
+| 🔐 **Role-Based Access Control (RBAC)** | ASP.NET Core Identity with JWT Bearer tokens and role-based policies for `Admin` and `Customer`; every endpoint needs a login unless it is explicitly public (fallback policy, checked by a test) |
 | 🗄️ **SQL Server Baskets & Output Caching** | Baskets stored in SQL Server (Baskets + BasketItems) with server-side pricing and owner-only access; catalog responses cached with ASP.NET Core Output Caching (5 min, tag-evicted on admin changes) |
 | 📊 **Admin Dashboard** | Total sales and order count (non-cancelled orders), top 5 best sellers, low-stock alerts (stock ≤ 10) and order status management |
 | 🏷️ **Filterable Catalog** | Paginated catalog (max 10 per page) with category and brand filters, name/price sorting and name search |
 | 🛒 **Isolated User Basket & Wishlist** | Owner-only baskets on the server (other users get 404) and per-account cart/favorites storage in the browser |
 | 💳 **Payments** | Cash on Delivery, or card via a server-side **Stripe** test-mode PaymentIntent with a signature-verified webhook (client-side card confirmation is not implemented yet) |
-| 📦 **Orders & Address Management** | Order creation with stock checks (409 when stock is insufficient), delivery method selection, shipping address snapshot and order history |
+| 📦 **Orders & Address Management** | Atomic stock reservation (two customers can't buy the last piece), order status rules (e.g. Delivered can't go back to Pending; cancelling returns the stock), delivery methods, shipping address snapshot and order history |
 | 🌓 **Dark / Light Theme** | Persisted theme preference (dark by default) |
-| 🎭 **Automated Tests** | xUnit integration tests (WebApplicationFactory + SQL Server), Vitest component tests and Playwright end-to-end scenarios |
+| 🛡️ **Security hardening** | Uploads checked by their real bytes (JPEG/PNG/WebP/GIF only, 2 MB, random names, client file name ignored), safe picture URLs, strict security headers and CSP, per-user/IP rate limits (global, login, checkout), Swagger off in production, no secrets in the repository |
+| 🩺 **Operations** | `GET /health` checks the API and the database; Problem Details (RFC 9457) for every error |
+| 🎭 **Automated Tests** | xUnit integration tests against a real SQL Server (endpoint access, uploads, overselling, order status rules, CORS…), Vitest component tests and Playwright end-to-end scenarios |
 
 ---
 
@@ -105,7 +109,7 @@ The backend follows **Onion Architecture** with the Repository, Unit of Work and
 | **Customer** | Full shopping experience: Add to cart, manage wishlist, check out with Cash on Delivery (card checkout creates a Stripe test-mode PaymentIntent), and track personal orders (`/orders`) |
 | **Visitor / Guest** | Browse catalog, filter categories, search products, read journal, toggle light/dark theme (Prompted to login for cart & checkout) |
 
-> ⚡ **Demo Experience:** The login page includes **1-Click Demo Buttons** (`⚡ Login as Admin (1-Click)` and `👤 Demo Customer`) so visitors can try the roles without typing credentials.
+> 🧪 **Demo:** visitors can shop as the demo customer from the login page. The admin account is private, so nobody can change the live catalog or orders; the admin console is shown in the screenshots above.
 
 ---
 
@@ -188,6 +192,8 @@ Ecommerce-FullStack/
 └── docs/                            # Screenshots
 ```
 
+> 🕰️ **Version history:** the first version of the project is kept on the [`v1`](https://github.com/Fady519/Ecommerce-FullStack/tree/v1) branch and tag. `main` is the hardened version.
+
 ---
 
 ## 🚀 Getting Started
@@ -206,6 +212,7 @@ cd Ecommerce-FullStack
 # 2. Restore dependencies and set the required secrets
 dotnet restore
 dotnet user-secrets set "JWTOptions:SecretKey" "<random value, 32+ chars>" --project E-Commerce.Web
+dotnet user-secrets set "AdminUser:Email" "<admin email>" --project E-Commerce.Web
 dotnet user-secrets set "AdminUser:Password" "<admin password>" --project E-Commerce.Web
 dotnet user-secrets set "Stripe:SecretKey" "sk_test_..." --project E-Commerce.Web
 
@@ -213,7 +220,7 @@ dotnet user-secrets set "Stripe:SecretKey" "sk_test_..." --project E-Commerce.We
 dotnet run --project E-Commerce.Web
 # optional demo data: set "DemoData:Password", then: dotnet run --project E-Commerce.Web -- --seed-demo
 
-# The API will be live at http://localhost:5163 with Swagger at /swagger
+# The API will be live at http://localhost:5163 with Swagger at /swagger (Development only)
 ```
 
 > **Production settings:** `E-Commerce.Web/appsettings.Production.json` is not in the repository because it holds the real connection string and keys. Copy `appsettings.Production.example.json` to that name on the machine you publish from, or set the same keys as environment variables on the host.
@@ -234,14 +241,13 @@ npm run dev
 
 ---
 
-## 🔑 Default Credentials & Demo Access
+## 🔑 Demo Access
 
 | Role | Email | Password | Access Highlights |
 |---|---|---|---|
-| **Administrator** | `fadykaiser2004@gmail.com` | `***REMOVED***` | Full Admin Console, Analytics, Product Management |
 | **Demo Customer** | `customer@demo.store` | `Demo@Store2026` | Cart, Wishlist, Checkout, Order Tracking |
 
-> 💡 **Tip:** On the live website login screen, simply click the **1-Click Demo Buttons** to sign in instantly without typing anything!
+The admin account is private: its email and password are set only as secrets (`AdminUser:Email`, `AdminUser:Password`) and are never in the code.
 
 ---
 
@@ -256,7 +262,8 @@ cd ecommerce-web
 # Run Vitest unit & component tests
 npm run test
 
-# Run Playwright E2E scenarios (browse & search, login + add to cart, admin dashboard tabs) — needs the API and the Vite dev server running
+# Run Playwright E2E scenarios (browse & search, login + add to cart, admin dashboard tabs) — needs the API and the Vite dev server running.
+# The admin scenario runs only when E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD are set.
 npm run test:e2e
 
 # Run all test suites combined

@@ -46,44 +46,38 @@ namespace E_commerce.Services
                 return Errors.Validation("Order.PaymentRequired", "Create the payment first: POST api/Payment/{basketId}.");
 
             var OrderRepo = UnitOfWork.GetRepository<Order, Guid>();
-            var productRepo = UnitOfWork.GetRepository<Product, int>();
 
-            // Only clear previous order if paying by Card (because they share the same PaymentIntent)
+            var DeliveryMethod = await UnitOfWork.GetRepository<DeliveryMethod , int>().GetById(orderDTO.DeliveryMethodId);
+            if (DeliveryMethod == null) return Errors.NotFound("DeliveryMethod.NotFound", $"the delivery method with id {orderDTO.DeliveryMethodId} is not Found");
+
+            // Stock changes and the order are saved together: if anything fails, nothing is taken from the stock.
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+
+            // A card checkout that is retried replaces its earlier order: give that order's pieces back first.
             if (paymentMethod == PaymentMethod.Card && !string.IsNullOrEmpty(Basket.PaymentIntentId))
             {
                 var Spec = new OrderWithPaymentIntentSpecifications(Basket.PaymentIntentId, includeItems: true);
                 var ExistOrder = await OrderRepo.GetById(Spec);
                 if (ExistOrder is not null)
                 {
-                    // The old order already took its pieces out of stock: put them back before the new
-                    // order takes them again. Saved together with the new order (one SaveChanges).
+                    if (ExistOrder.Status != OrderStatus.Pending && ExistOrder.Status != OrderStatus.PaymentFailed)
+                        return Errors.Conflict("Order.AlreadyPaid", "This payment already belongs to an order that was paid.");
                     foreach (var oldItem in ExistOrder.Items)
-                    {
-                        var oldProduct = await productRepo.GetById(oldItem.Product.ProductId);
-                        if (oldProduct is null) continue; // the product was deleted meanwhile
-                        oldProduct.Stock += oldItem.Quantity;
-                        productRepo.Update(oldProduct);
-                    }
+                        await UnitOfWork.ReleaseStockAsync(oldItem.Product.ProductId, oldItem.Quantity);
                     OrderRepo.Remove(ExistOrder);
                 }
             }
 
-            // The basket was loaded with its products, so names and prices come straight from the catalog.
-            List<OrderItem> OrderItems = Basket.Items.Select(item => CreateOrderItem(item, item.Product)).ToList();
-
+            // Each line takes its pieces in one atomic UPDATE (... WHERE Stock >= quantity), so two customers
+            // can never both buy the last piece. The price always comes from the database, never from the client.
             foreach (var item in Basket.Items)
             {
-                if (item.Product.Stock < item.Quantity)
-                    return Errors.Conflict("Order.OutOfStock", $"Product '{item.Product.Name}' does not have enough stock. Available: {item.Product.Stock}");
-                item.Product.Stock -= item.Quantity;
-                productRepo.Update(item.Product);
+                if (!await UnitOfWork.TryReserveStockAsync(item.ProductId, item.Quantity))
+                    return Errors.Conflict("Order.OutOfStock", $"Product '{item.Product.Name}' does not have enough stock left.");
             }
 
-            var DeliveryMethod = await UnitOfWork.GetRepository<DeliveryMethod , int>().GetById(orderDTO.DeliveryMethodId);
-            if (DeliveryMethod == null) return Errors.NotFound("DeliveryMethod.NotFound", $"the delivery method with id {orderDTO.DeliveryMethodId} is not Found");
-
+            List<OrderItem> OrderItems = Basket.Items.Select(item => CreateOrderItem(item, item.Product)).ToList();
             var SubTotal = OrderItems.Sum(I => I.Price * I.Quantity);
-
             var Order = new Order()
             {
                 UserId = userId,
@@ -101,6 +95,7 @@ namespace E_commerce.Services
 
             int Result =  await UnitOfWork.SaveChangesAsync();
             if (Result == 0) return Errors.Failure("Order.Failure", "Order Cannot Be Created");
+            await transaction.CommitAsync();
 
             return Order.ToDto(_pictures);
 
@@ -158,25 +153,48 @@ namespace E_commerce.Services
             return Result<IEnumerable<OrderToReturnDTO>>.Ok(Data);
         }
 
+        /// <summary>Which status an order may move to from each status. Delivered and Cancelled are final.</summary>
+        private static readonly Dictionary<OrderStatus, OrderStatus[]> AllowedTransitions = new()
+        {
+            [OrderStatus.Pending] = [OrderStatus.PaymentReceived, OrderStatus.PaymentFailed, OrderStatus.Shipped, OrderStatus.Cancelled],
+            [OrderStatus.PaymentFailed] = [OrderStatus.Pending, OrderStatus.PaymentReceived, OrderStatus.Cancelled],
+            [OrderStatus.PaymentReceived] = [OrderStatus.Shipped, OrderStatus.Cancelled],
+            [OrderStatus.Shipped] = [OrderStatus.Delivered],
+            [OrderStatus.Delivered] = [],
+            [OrderStatus.Cancelled] = [],
+        };
+
+        public static bool CanMove(OrderStatus from, OrderStatus to) =>
+            AllowedTransitions.TryGetValue(from, out var next) && next.Contains(to);
+
         public async Task<Result<OrderToReturnDTO>> UpdateOrderStatusAsync(Guid orderId, string statusText)
         {
-            var Spec = new OrderSpecifications(orderId, userId: null);
-            var Order = await UnitOfWork.GetRepository<Order, Guid>().GetById(Spec);
-
-            if (Order is null)
-                return Errors.NotFound("Order Not Found");
-
-            if (!Enum.TryParse<OrderStatus>(statusText, true, out var status))
+            if (!Enum.TryParse<OrderStatus>(statusText, true, out var status) || !Enum.IsDefined(status))
                 return Errors.Validation("InvalidStatus", $"Status '{statusText}' is not valid.");
 
+            var Spec = new OrderSpecifications(orderId, userId: null);
+            var Order = await UnitOfWork.GetRepository<Order, Guid>().GetById(Spec);
+            if (Order is null)
+                return Errors.NotFound("Order Not Found");
+            if (Order.Status == status)
+                return Order.ToDto(_pictures);
+            if (!CanMove(Order.Status, status))
+                return Errors.Conflict("Order.InvalidTransition", $"An order can't go from {Order.Status} to {status}.");
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+            // A cancelled order gives its pieces back to the stock.
+            if (status == OrderStatus.Cancelled)
+            {
+                foreach (var item in Order.Items)
+                    await UnitOfWork.ReleaseStockAsync(item.Product.ProductId, item.Quantity);
+            }
             Order.Status = status;
             UnitOfWork.GetRepository<Order, Guid>().Update(Order);
             await UnitOfWork.SaveChangesAsync();
-
+            await transaction.CommitAsync();
             return Order.ToDto(_pictures);
         }
 
-        // Helper Method
         private static OrderItem CreateOrderItem(Domain.Entities.BasketModule.BasketItem item, Product product)
         {
             return new OrderItem()

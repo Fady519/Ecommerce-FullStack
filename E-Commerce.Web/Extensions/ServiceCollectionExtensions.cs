@@ -116,14 +116,33 @@ namespace E_Commerce.Web.Extensions
             });
 
             // Policies: controllers ask for a name, the rule lives here.
+            // Fallback policy: every endpoint needs a logged-in user unless it says [AllowAnonymous].
+            // Forgetting [Authorize] on a new endpoint therefore fails closed, not open (checked by a test).
             services.AddAuthorizationBuilder()
-                .AddPolicy(AuthPolicies.AdminOnly, policy => policy.RequireRole(AppRoles.Admin));
+                .AddPolicy(AuthPolicies.AdminOnly, policy => policy.RequireRole(AppRoles.Admin))
+                .SetFallbackPolicy(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+                    .RequireAuthenticatedUser().Build());
 
             // Login/register/emailExists: 10 requests per minute per IP. Together with the lockout this makes
             // password guessing impractical. Over the limit → 429 with a Problem Details body and Retry-After.
             var permitPerMinute = configuration.GetValue("RateLimiting:AuthPermitPerMinute", 10);
+            var globalPerMinute = configuration.GetValue("RateLimiting:GlobalPermitPerMinute", 300);
+            var checkoutPerMinute = configuration.GetValue("RateLimiting:CheckoutPermitPerMinute", 10);
             services.AddRateLimiter(options =>
             {
+                // Every request: 300 per minute per signed-in user (or per IP for guests). Stops one client
+                // from flooding the API without bothering a real shopper.
+                options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        PartitionKey(context),
+                        _ => new FixedWindowRateLimiterOptions { PermitLimit = globalPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+
+                // Placing orders and creating card payments: 10 per minute per user.
+                options.AddPolicy(AuthPolicies.CheckoutRateLimit, context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        PartitionKey(context),
+                        _ => new FixedWindowRateLimiterOptions { PermitLimit = checkoutPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+
                 options.AddPolicy(AuthPolicies.AuthRateLimit, context =>
                     RateLimitPartition.GetFixedWindowLimiter(
                         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -186,6 +205,9 @@ namespace E_Commerce.Web.Extensions
             services.AddCors(options => options.AddPolicy(FrontendCorsPolicy, policy =>
                 policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
 
+            // Liveness/readiness for the host or a load balancer: GET /health checks the database too.
+            services.AddHealthChecks().AddDbContextCheck<StoreDbContext>("database");
+
             services.AddEndpointsApiExplorer();
             services.AddSwaggerGen(options =>
             {
@@ -215,6 +237,12 @@ namespace E_Commerce.Web.Extensions
 
             return services;
         }
+
+        /// <summary>Signed-in user id when there is one, otherwise the client IP.</summary>
+        private static string PartitionKey(HttpContext context) =>
+            context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value is { } userId
+                ? "user:" + userId
+                : "ip:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
 
         private static string RequiredConnectionString(IConfiguration configuration, string name) =>
             configuration.GetConnectionString(name)

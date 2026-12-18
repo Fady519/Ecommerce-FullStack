@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using E_commerce.ServicesAbstraction;
 using E_commerce.Shared.DTOs.BasketDTOs;
 using Microsoft.AspNetCore.Authorization;
@@ -21,12 +22,15 @@ namespace E_commerce.Presentation.Controllers
 
         [Authorize]
         [HttpPost("{basketId}")]
+        [EnableRateLimiting(AuthPolicies.CheckoutRateLimit)]
         public async Task<ActionResult<BasketDTO>> CreateOrUpdatePaymentIntent(string BasketId)
         {
             var Basket = await paymentService.CreateOrUpdatePaymentIntentAsync(BasketId, RequiredUserId);
             return Ok(Basket);
         }
 
+        /// <summary>Called by Stripe, not by a user: trusted only through the Stripe-Signature check.</summary>
+        [AllowAnonymous]
         [HttpPost("webhook")]
         public async Task<IActionResult> StripeWebhook()
         {

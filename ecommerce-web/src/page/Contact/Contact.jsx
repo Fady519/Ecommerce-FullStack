@@ -87,7 +87,7 @@ function Contact() {
             <h2>Contact Info</h2>
             <p><strong>Phone:</strong> +201575765</p>
             <p><strong>Email:</strong> fadykaiser2004@gmail.com</p>
-            <p><strong>Address:</strong> Egypt Cario</p>
+            <p><strong>Address:</strong> Cairo, Egypt</p>
           </div>
 
         </div>

@@ -18,6 +18,9 @@ namespace E_Commerce.Web.Infrastructure
             var (status, title, detail) = exception switch
             {
                 NotFoundException => (StatusCodes.Status404NotFound, "Not found", exception.Message),
+                BadRequestException => (StatusCodes.Status400BadRequest, "Invalid request", exception.Message),
+                // The request body was larger than the server allows (uploads).
+                BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => (StatusCodes.Status413PayloadTooLarge, "Too large", "The request is too large."),
                 _ => (StatusCodes.Status500InternalServerError, "Server error", "Something went wrong on our side. Please try again."),
             };
 

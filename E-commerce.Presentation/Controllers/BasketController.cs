@@ -20,6 +20,7 @@ namespace E_commerce.Presentation.Controllers
         }
 
         // GET 
+        [AllowAnonymous]
         [HttpGet]
         [HttpGet("{id}")]
         public async Task<ActionResult<BasketDTO>> GetBasket(string id)
@@ -28,6 +29,7 @@ namespace E_commerce.Presentation.Controllers
             return Ok(Basket);
         }
 
+        [AllowAnonymous]
         [HttpPost]
         public async Task<ActionResult<BasketDTO>> CreateOrUpdateBasket(BasketDTO basket)
         {
@@ -35,6 +37,7 @@ namespace E_commerce.Presentation.Controllers
             return Ok(Basket);
         }
 
+        [AllowAnonymous]
         [HttpDelete("{id}")]
         public async Task<ActionResult<bool>> DeleteBasket(string id)
         {

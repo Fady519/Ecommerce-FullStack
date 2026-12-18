@@ -66,6 +66,9 @@ namespace E_commerce.Services
             if (productDto.TypeId <= 0 || await _unitOfWork.GetRepository<ProductType, int>().GetById(productDto.TypeId) is null)
                 return Errors.Validation("Product.InvalidType", "The selected Category / Type does not exist. Please select a valid category.");
 
+            if (!IsSafePictureUrl(productDto.PictureUrl))
+                return Errors.Validation("Product.InvalidPictureUrl", "The picture must be a site path (images/...) or an https:// address.");
+
             string pictureUrl = !string.IsNullOrWhiteSpace(productDto.PictureUrl) ? productDto.PictureUrl : "images/products/placeholder.png";
             if (productDto.Image != null)
                 pictureUrl = await _imageService.SaveImageAsync(productDto.Image, "products");
@@ -98,6 +101,9 @@ namespace E_commerce.Services
 
             if (productDto.TypeId <= 0 || await _unitOfWork.GetRepository<ProductType, int>().GetById(productDto.TypeId) is null)
                 return Errors.Validation("Product.InvalidType", "The selected Category / Type does not exist. Please select a valid category.");
+
+            if (!IsSafePictureUrl(productDto.PictureUrl))
+                return Errors.Validation("Product.InvalidPictureUrl", "The picture must be a site path (images/...) or an https:// address.");
 
             string? replacedPictureUrl = null;
             if (productDto.Image != null)
@@ -146,6 +152,19 @@ namespace E_commerce.Services
         /// Removes an uploaded picture file once no other product uses it.
         /// ImageService itself refuses to touch seed pictures or anything it did not upload.
         /// </summary>
+        /// <summary>
+        /// A picture typed in by the admin is shown in every shopper's browser, so only two forms are allowed:
+        /// a path inside the site ("images/products/x.png", no "..") or an https:// address. No javascript:, data: or http:.
+        /// </summary>
+        internal static bool IsSafePictureUrl(string? url)
+        {
+            if (string.IsNullOrWhiteSpace(url)) return true;
+            if (Uri.TryCreate(url, UriKind.Absolute, out var absolute))
+                return absolute.Scheme == Uri.UriSchemeHttps;
+            return !url.Contains("..") && !url.StartsWith('/') && !url.Contains('\\')
+                && url.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '/' or '-' or '_' or '.');
+        }
+
         private async Task DeleteImageIfUnusedAsync(string pictureUrl, int productId)
         {
             var usedElsewhere = await _unitOfWork.GetRepository<Product, int>()

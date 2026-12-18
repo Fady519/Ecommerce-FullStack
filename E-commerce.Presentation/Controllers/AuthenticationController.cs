@@ -18,6 +18,7 @@ namespace E_commerce.Presentation.Controllers
 
 
         /// <summary>Returns a JWT. 5 wrong passwords lock the account for 10 minutes; max 10 tries per minute per IP.</summary>
+        [AllowAnonymous]
         [HttpPost("Login")]
         [EnableRateLimiting(AuthPolicies.AuthRateLimit)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -30,6 +31,7 @@ namespace E_commerce.Presentation.Controllers
 
 
         /// <summary>Creates a Customer account and logs it in. 409 if the email is taken, 400 per broken password rule.</summary>
+        [AllowAnonymous]
         [HttpPost("Register")]
         [EnableRateLimiting(AuthPolicies.AuthRateLimit)]
         [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -42,6 +44,7 @@ namespace E_commerce.Presentation.Controllers
 
 
         /// <summary>For the sign-up form ("this email is already registered"). Rate limited, since it reveals whether an account exists.</summary>
+        [AllowAnonymous]
         [HttpGet("emailExists")]
         [EnableRateLimiting(AuthPolicies.AuthRateLimit)]
         public async Task<ActionResult<bool>> CheckEmail(string email)

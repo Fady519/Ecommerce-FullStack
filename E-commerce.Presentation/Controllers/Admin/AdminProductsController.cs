@@ -12,6 +12,7 @@ namespace E_commerce.Presentation.Controllers.Admin
     public class AdminProductsController(IProductService productService, IOutputCacheStore cacheStore) : ApiBaseController
     {
         [HttpPost]
+        [RequestSizeLimit(3 * 1024 * 1024)]
         public async Task<ActionResult<ProductDTO>> Create([FromForm] ProductCreateDto productDto)
         {
             var result = await productService.CreateProductAsync(productDto);
@@ -21,6 +22,7 @@ namespace E_commerce.Presentation.Controllers.Admin
         }
 
         [HttpPut("{id}")]
+        [RequestSizeLimit(3 * 1024 * 1024)]
         public async Task<ActionResult<ProductDTO>> Update(int id, [FromForm] ProductUpdateDto productDto)
         {
             var result = await productService.UpdateProductAsync(id, productDto);

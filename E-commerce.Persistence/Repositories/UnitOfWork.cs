@@ -1,41 +1,53 @@
-﻿using E_commerce.Domain.Contracts;
+using E_commerce.Domain.Contracts;
 using E_commerce.Domain.Entities;
+using E_commerce.Domain.Entities.ProductModule;
 using E_commerce.Persistence.Data.DbContexts;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace E_commerce.Persistence.Repositories
 {
-    public class UnitOfWork : IUnitOfWork
+    public class UnitOfWork(StoreDbContext dbContext) : IUnitOfWork
     {
-        private readonly StoreDbContext _dbContext;
-
         private readonly Dictionary<Type, object> _repositories = [];
-
-        public UnitOfWork(StoreDbContext dbContext) 
-        {
-            _dbContext = dbContext;
-        }
-
 
         public IGenericRepository<TEntity, TKey> GetRepository<TEntity, TKey>() where TEntity : BaseEntity<TKey>
         {
-            
-            var EntityType = typeof(TEntity);
+            var entityType = typeof(TEntity);
+            if (_repositories.TryGetValue(entityType, out object? repository))
+                return (IGenericRepository<TEntity, TKey>)repository;
 
-            if(_repositories.TryGetValue(EntityType , out object? repository))
-                return (IGenericRepository<TEntity, TKey>) repository;
-
-            var newRepo = new GenericRepository<TEntity, TKey>(_dbContext);
-            _repositories[EntityType] = newRepo;
+            var newRepo = new GenericRepository<TEntity, TKey>(dbContext);
+            _repositories[entityType] = newRepo;
             return newRepo;
-
         }
 
-        public async Task<int> SaveChangesAsync() => await _dbContext.SaveChangesAsync();
+        public async Task<int> SaveChangesAsync() => await dbContext.SaveChangesAsync();
 
+        public async Task<IUnitOfWorkTransaction> BeginTransactionAsync() =>
+            new Transaction(await dbContext.Database.BeginTransactionAsync());
+
+        public async Task<bool> TryReserveStockAsync(int productId, int quantity)
+        {
+            if (quantity <= 0) return false;
+            var updated = await dbContext.Products
+                .Where(p => p.ID == productId && p.Stock >= quantity)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.Stock, p => p.Stock - quantity));
+            return updated == 1;
+        }
+
+        public async Task ReleaseStockAsync(int productId, int quantity)
+        {
+            if (quantity <= 0) return;
+            await dbContext.Products
+                .Where(p => p.ID == productId)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.Stock, p => p.Stock + quantity));
+        }
+
+        private sealed class Transaction(IDbContextTransaction inner) : IUnitOfWorkTransaction
+        {
+            public Task CommitAsync() => inner.CommitAsync();
+            public ValueTask DisposeAsync() => inner.DisposeAsync();
+        }
     }
 }

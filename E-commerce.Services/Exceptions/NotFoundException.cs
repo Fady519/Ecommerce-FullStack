@@ -22,4 +22,9 @@ namespace E_commerce.Services.Exceptions
 
     public sealed class DeliveryMethodNotFoundException(int? id) : NotFoundException(
         id is null ? "Choose a delivery method before paying." : $"Delivery method {id} was not found.");
+
+    /// <summary>A request the client can fix (bad upload, invalid input). Answered as 400 with its message.</summary>
+    public abstract class BadRequestException(string Message) : Exception(Message);
+
+    public sealed class InvalidImageException(string message) : BadRequestException(message);
 }

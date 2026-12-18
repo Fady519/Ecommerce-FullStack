@@ -1,4 +1,12 @@
+/* global process */
 import { test, expect } from '@playwright/test';
+
+// Accounts used by the scenarios. The demo customer is public (it is listed in the README);
+// the admin account is private, so its credentials are only read from the environment.
+const CUSTOMER_EMAIL = process.env.E2E_CUSTOMER_EMAIL || 'customer@demo.store';
+const CUSTOMER_PASSWORD = process.env.E2E_CUSTOMER_PASSWORD || 'Demo@Store2026';
+const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL;
+const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD;
 
 test.describe('LuxeStore Full-Stack E2E Suite', () => {
 
@@ -34,10 +42,10 @@ test.describe('LuxeStore Full-Stack E2E Suite', () => {
 
   // Test 2: Customer Purchase Journey
   test('Scenario 2: Customer logs in, adds item to cart, and views cart/checkout', async ({ page }) => {
-    // 1. Login with verified account
+    // 1. Login with the demo customer
     await page.goto('/login');
-    await page.fill('input[type="email"]', 'fadykaiser2004@gmail.com');
-    await page.fill('input[type="password"]', '***REMOVED***');
+    await page.fill('input[type="email"]', CUSTOMER_EMAIL);
+    await page.fill('input[type="password"]', CUSTOMER_PASSWORD);
     await page.locator('input[type="password"]').press('Enter');
 
     // Wait for login to complete (user box visible in navbar)
@@ -59,10 +67,11 @@ test.describe('LuxeStore Full-Stack E2E Suite', () => {
 
   // Test 3: Administrator Portal
   test('Scenario 3: Administrator logs in and navigates Admin Portal', async ({ page }) => {
-    // 1. Login as Admin
+    // 1. Login as Admin (credentials come from the environment, never from the repository)
+    test.skip(!ADMIN_EMAIL || !ADMIN_PASSWORD, 'Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD to run the admin scenario.');
     await page.goto('/login');
-    await page.fill('input[type="email"]', 'fadykaiser2004@gmail.com');
-    await page.fill('input[type="password"]', '***REMOVED***');
+    await page.fill('input[type="email"]', ADMIN_EMAIL);
+    await page.fill('input[type="password"]', ADMIN_PASSWORD);
     await page.locator('input[type="password"]').press('Enter');
 
     // Wait for login to complete and Admin pill to appear

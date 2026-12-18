@@ -11,5 +11,8 @@ namespace E_commerce.Presentation
 
         /// <summary>Login, register and emailExists: a few requests per minute per IP, against password guessing.</summary>
         public const string AuthRateLimit = "auth";
+
+        /// <summary>Placing orders and creating card payments: a few per minute per user.</summary>
+        public const string CheckoutRateLimit = "checkout";
     }
 }
