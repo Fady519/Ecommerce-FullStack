@@ -1,128 +1,139 @@
-import React, { useEffect, useState } from 'react';
-import HomeHero from '../../components/HomeHero/HomeHero';
-import './home.css';
-import SlideProductLoading from '../../components/slideProducts/SlideProductLoading';
-import PageTransition from '../../components/PageTransition';
-import SlideProducts from './../../components/slideProducts/SlideProducts';
-import { api } from '../../services/api';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { HiOutlineSparkles, HiOutlineArrowRight } from 'react-icons/hi2';
+import { HiArrowRight } from 'react-icons/hi2';
+import PageTransition from '../../components/PageTransition';
+import SlideProducts from '../../components/slideProducts/SlideProducts';
+import SlideProductLoading from '../../components/slideProducts/SlideProductLoading';
+import { api } from '../../services/api';
+import { asList, onImageError, productImage, STORE } from '../../lib/store';
+import './HomePage.css';
+
+const fmt = (n) => (n == null ? '–' : n.toLocaleString('en-US'));
 
 export default function Home() {
-  const [types, setTypes] = useState([]);
-  const [productsByType, setProductsByType] = useState({});
+  const [stats, setStats] = useState(null);
+  const [categories, setCategories] = useState([]);   // [{ id, name, count, cover, products }]
+  const [newArrivals, setNewArrivals] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const loadHomeData = async () => {
-      setLoading(true);
+    let cancelled = false;
+    const load = async () => {
       try {
-        // 1. Fetch real categories from database
-        const typesData = await api.products.getTypes();
-        const typesList = Array.isArray(typesData) ? typesData : (typesData?.value || typesData?.data || []);
-        setTypes(typesList);
-
-        // 2. Fetch products for each category from the real ASP.NET Core API
-        const results = await Promise.all(
-          typesList.map(async (t) => {
-            try {
-              const res = await api.products.getAll({ typeId: t.id, pageSize: 8 });
-              return { typeId: t.id, typeName: t.name, products: res.data || [] };
-            } catch {
-              return { typeId: t.id, typeName: t.name, products: [] };
-            }
-          })
-        );
-
-        const map = {};
-        results.forEach((item) => {
-          map[item.typeId] = item;
-        });
-        setProductsByType(map);
-      } catch (error) {
-        console.error("Error fetching homepage catalog from API:", error);
+        const [statsRes, typesRes] = await Promise.all([
+          api.products.getStats().catch(() => null),
+          api.products.getTypes(),
+        ]);
+        const types = asList(typesRes);
+        // One small request per category: its real product count and a few products for the shelves.
+        const groups = await Promise.all(types.map(async (t) => {
+          try {
+            const res = await api.products.getAll({ typeId: t.id, pageSize: 10, sort: 'Newest' });
+            return { ...t, count: res.count, products: res.data || [] };
+          } catch {
+            return { ...t, count: 0, products: [] };
+          }
+        }));
+        if (cancelled) return;
+        setStats(statsRes);
+        // "Just arrived": the newest products, taken from every category in turn so one category can't fill the row.
+        const mixed = [];
+        for (let i = 0; mixed.length < 12 && groups.some((g) => g.products[i]); i++)
+          groups.forEach((g) => { if (g.products[i] && mixed.length < 12) mixed.push(g.products[i]); });
+        setNewArrivals(mixed);
+        setCategories(groups.filter((g) => g.count > 0));
+      } catch (err) {
+        console.error('Could not load the home page:', err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
-
-    loadHomeData();
-    window.addEventListener('catalog-updated', loadHomeData);
-    return () => window.removeEventListener('catalog-updated', loadHomeData);
+    load();
+    window.addEventListener('catalog-updated', load);
+    return () => { cancelled = true; window.removeEventListener('catalog-updated', load); };
   }, []);
+
+  // Pictures for the hero: the newest product of three different categories.
+  const heroPicks = categories.filter((c) => c.products[0])
+    .sort((a, b) => b.count - a.count).slice(0, 3).map((c) => c.products[0]);
+  // The biggest categories get their own shelf.
+  const shelves = [...categories].sort((a, b) => b.count - a.count).slice(0, 3);
 
   return (
     <PageTransition>
-      <div className="homepage_container">
+      <section className="hero">
+        <div className="container hero_grid">
+          <div className="hero_copy">
+            <span className="eyebrow">New in at {STORE.name}</span>
+            <h1 className="display">Everyday things,<br />chosen well.</h1>
+            <p>
+              Phones and laptops, fragrance and skincare, shoes, watches and pieces for your home.
+              Pay by card or cash on delivery, anywhere in Egypt.
+            </p>
+            <div className="hero_actions">
+              <Link to="/category/all" className="btn">Shop all products <HiArrowRight /></Link>
+              <a href="#categories" className="btn btn-ghost">Browse categories</a>
+            </div>
+            <dl className="hero_stats">
+              <div><dt>Products</dt><dd>{fmt(stats?.products)}</dd></div>
+              <div><dt>Categories</dt><dd>{fmt(stats?.categories)}</dd></div>
+              <div><dt>Brands</dt><dd>{fmt(stats?.brands)}</dd></div>
+            </dl>
+          </div>
+
+          <div className="hero_art" aria-hidden={heroPicks.length === 0}>
+            {heroPicks.length === 0
+              ? [0, 1, 2].map((i) => <div key={i} className={`hero_tile t${i} skeleton`} />)
+              : heroPicks.map((p, i) => (
+                <Link key={p.id} to={`/products/${p.id}`} className={`hero_tile t${i}`}>
+                  <img src={productImage(p)} alt={p.name} onError={onImageError} />
+                  <span className="hero_tile_label">{p.productType}</span>
+                </Link>
+              ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="section" id="categories">
         <div className="container">
-          <HomeHero />
-        </div>
+          <div className="section-head">
+            <div>
+              <h2>Shop by category</h2>
+              <p>Everything in the store, sorted the way you shop.</p>
+            </div>
+            <Link to="/category/all" className="link-arrow">All products <HiArrowRight /></Link>
+          </div>
 
-        {/* Feature Highlights Strip */}
-        <div className="container" style={{ margin: '30px auto' }}>
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '20px',
-            background: 'var(--card-bg, #ffffff)',
-            padding: '24px 30px',
-            borderRadius: '16px',
-            boxShadow: 'var(--card-shadow, 0 4px 15px rgba(0,0,0,0.03))',
-            border: '1px solid var(--border-color, #e2e8f0)',
-            transition: 'background-color 0.25s, border-color 0.25s'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <span style={{ fontSize: '28px' }}>🚀</span>
-              <div>
-                <h4 style={{ fontSize: '15px', color: 'var(--color-heading)', fontWeight: '700' }}>Fast Delivery</h4>
-                <p style={{ fontSize: '13px', color: 'var(--p-color)' }}>Nationwide tracked shipping</p>
-              </div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <span style={{ fontSize: '28px' }}>🛡️</span>
-              <div>
-                <h4 style={{ fontSize: '15px', color: 'var(--color-heading)', fontWeight: '700' }}>Verified Quality</h4>
-                <p style={{ fontSize: '13px', color: 'var(--p-color)' }}>100% authentic products</p>
-              </div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <span style={{ fontSize: '28px' }}>💳</span>
-              <div>
-                <h4 style={{ fontSize: '15px', color: 'var(--color-heading)', fontWeight: '700' }}>Secure Checkout</h4>
-                <p style={{ fontSize: '13px', color: 'var(--p-color)' }}>Stripe (test mode) or Cash on Delivery</p>
-              </div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <span style={{ fontSize: '28px' }}>💬</span>
-              <div>
-                <h4 style={{ fontSize: '15px', color: 'var(--color-heading)', fontWeight: '700' }}>24/7 Support</h4>
-                <p style={{ fontSize: '13px', color: 'var(--p-color)' }}>Ready to assist anytime</p>
-              </div>
-            </div>
+          <div className="cat_grid">
+            {loading
+              ? Array.from({ length: 8 }, (_, i) => <div key={i} className="cat_tile skeleton" />)
+              : categories.map((c) => (
+                <Link key={c.id} to={`/category/${encodeURIComponent(c.name)}`} className="cat_tile">
+                  <div className="cat_img">
+                    {c.products[0] && <img src={productImage(c.products[0])} alt="" loading="lazy" onError={onImageError} />}
+                  </div>
+                  <div className="cat_text">
+                    <strong>{c.name}</strong>
+                    <small>{c.count} {c.count === 1 ? 'product' : 'products'}</small>
+                  </div>
+                </Link>
+              ))}
           </div>
         </div>
+      </section>
 
-        {/* Categories Sections from Database */}
-        {loading ? (
-          <div className="container">
-            <SlideProductLoading />
-            <SlideProductLoading />
-          </div>
-        ) : (
-          types.map((type) => {
-            const group = productsByType[type.id];
-            if (!group || group.products.length === 0) return null;
-
-            return (
-              <SlideProducts 
-                key={type.id} 
-                data={group.products} 
-                title={type.name} 
-              />
-            );
-          })
-        )}
-      </div>
+      {loading ? (
+        <section className="section"><div className="container"><SlideProductLoading /></div></section>
+      ) : (
+        <>
+          <SlideProducts title="Just arrived" subtitle="New in, across every category." data={newArrivals}
+            link="/category/all?sort=Newest" />
+          {shelves.map((c) => (
+            <SlideProducts key={c.id} title={c.name} data={c.products}
+              link={`/category/${encodeURIComponent(c.name)}`} linkLabel={`All ${c.count}`} />
+          ))}
+        </>
+      )}
     </PageTransition>
   );
 }

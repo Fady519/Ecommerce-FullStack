@@ -26,7 +26,7 @@ export default function AdminRoute({ children }) {
   if (!isAdmin) {
     return (
       <div className="container" style={{ padding: '80px 20px', textAlign: 'center' }}>
-        <h2 style={{ color: '#ef4444', marginBottom: '15px' }}>Access Denied</h2>
+        <h2 style={{ color: 'var(--danger)', marginBottom: '15px' }}>Access Denied</h2>
         <p style={{ color: 'var(--p-color)', marginBottom: '25px' }}>
           You do not have administrative privileges to access this area.
         </p>

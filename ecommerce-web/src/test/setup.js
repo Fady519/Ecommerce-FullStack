@@ -20,7 +20,7 @@ Object.defineProperty(window, 'matchMedia', {
 window.scrollTo = () => {};
 
 // Default mock fetch for JSDOM
-global.fetch = vi.fn().mockImplementation(() =>
+globalThis.fetch = vi.fn().mockImplementation(() =>
   Promise.resolve({
     ok: true,
     status: 200,

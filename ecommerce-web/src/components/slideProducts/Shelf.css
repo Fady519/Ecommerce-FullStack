@@ -1,0 +1,7 @@
+.shelf_actions { display: flex; align-items: center; gap: 10px; }
+.shelf_actions .link-arrow { margin-right: 8px; }
+.shelf_swiper { padding: 4px 2px 8px; }
+.shelf_swiper .swiper-slide { height: auto; }
+@media (max-width: 640px) {
+    .shelf_actions .icon-btn { display: none; }
+}

@@ -1,232 +1,207 @@
-import React, { useEffect, useState, useMemo } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import Product from './../../components/slideProducts/Product';
-import './CategoryPage.css';
-import SlideProductLoading from './../../components/slideProducts/SlideProductLoading';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { HiOutlineShoppingBag, HiXMark } from 'react-icons/hi2';
 import PageTransition from '../../components/PageTransition';
+import Product from '../../components/slideProducts/Product';
+import SlideProductLoading, { ProductCardSkeleton } from '../../components/slideProducts/SlideProductLoading';
 import { api } from '../../services/api';
-import { HiOutlineFunnel, HiArrowPath } from "react-icons/hi2";
+import { asList } from '../../lib/store';
+import './CategoryPage.css';
 
-function CategoryPage() {
-    const { category } = useParams();
-    const navigate = useNavigate();
-    const [searchParams, setSearchParams] = useSearchParams();
+const PAGE_SIZE = 24;
+const SORTS = [
+  { value: '', label: 'Featured' },
+  { value: 'Newest', label: 'Newest first' },
+  { value: 'PriceAsc', label: 'Price: low to high' },
+  { value: 'PriceDesc', label: 'Price: high to low' },
+  { value: 'NameAsc', label: 'Name: A to Z' },
+];
 
-    const [loading, setLoading] = useState(true);
-    const [products, setProducts] = useState([]);
-    const [types, setTypes] = useState([]);
-    const [brands, setBrands] = useState([]);
+/**
+ * The catalog. The route names a category or a brand (/category/Shoes, /category/Apple) or "all";
+ * brand and sort live in the query string so a filtered page can be shared or refreshed.
+ * More products load by themselves as you scroll (24 at a time).
+ */
+export default function CategoryPage() {
+  const { category = 'all' } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
 
-    // Read initial filters from URL query parameters (preserves on refresh)
-    const urlTypeId = searchParams.get('typeId') ? Number(searchParams.get('typeId')) : null;
-    const urlBrandId = searchParams.get('brandId') ? Number(searchParams.get('brandId')) : null;
-    const urlSort = searchParams.get('sort') || 'NameAsc';
+  const [types, setTypes] = useState(null);
+  const [brands, setBrands] = useState(null);
+  const [items, setItems] = useState([]);
+  const [count, setCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState(false);
+  const sentinelRef = useRef(null);
 
-    const [selectedType, setSelectedType] = useState(urlTypeId);
-    const [selectedBrand, setSelectedBrand] = useState(urlBrandId);
-    const [sortBy, setSortBy] = useState(urlSort);
+  useEffect(() => {
+    Promise.all([api.products.getTypes(), api.products.getBrands()])
+      .then(([t, b]) => { setTypes(asList(t)); setBrands(asList(b)); })
+      .catch(() => { setTypes([]); setBrands([]); });
+  }, []);
 
-    // 1. Fetch categories and brands metadata
-    useEffect(() => {
-        Promise.all([
-            api.products.getTypes().catch(() => []),
-            api.products.getBrands().catch(() => [])
-        ]).then(([typesRes, brandsRes]) => {
-            const typesList = Array.isArray(typesRes) ? typesRes : (typesRes?.value || typesRes?.data || []);
-            const brandsList = Array.isArray(brandsRes) ? brandsRes : (brandsRes?.value || brandsRes?.data || []);
-            setTypes(typesList);
-            setBrands(brandsList);
+  // Work out what the URL asks for.
+  const routeName = decodeURIComponent(category);
+  const routeType = types?.find((t) => t.name.toLowerCase() === routeName.toLowerCase());
+  const routeBrand = !routeType ? brands?.find((b) => b.name.toLowerCase() === routeName.toLowerCase()) : null;
+  const brandId = routeBrand?.id ?? (Number(searchParams.get('brandId')) || null);
+  const typeId = routeType?.id ?? null;
+  const sort = searchParams.get('sort') || '';
+  const ready = types !== null && brands !== null;
+  const unknownRoute = ready && routeName !== 'all' && !routeType && !routeBrand;
 
-            // Sync from route param if query params are not explicitly set
-            const queryHasType = searchParams.has('typeId');
-            const queryHasBrand = searchParams.has('brandId');
+  const fetchPage = useCallback((pageIndex) => api.products.getAll({
+    pageIndex, pageSize: PAGE_SIZE, typeId: typeId || undefined, brandId: brandId || undefined, sort: sort || undefined,
+  }), [typeId, brandId, sort]);
 
-            if (!queryHasType && !queryHasBrand) {
-                const decodedCat = decodeURIComponent(category || "");
-                if (decodedCat && decodedCat !== "all") {
-                    const matchedType = typesList.find(t => t.name.toLowerCase() === decodedCat.toLowerCase());
-                    const matchedBrand = brandsList.find(b => b.name.toLowerCase() === decodedCat.toLowerCase());
+  // First page whenever the filters change.
+  useEffect(() => {
+    if (!ready || unknownRoute) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(false);
+    fetchPage(1)
+      .then((res) => { if (!cancelled) { setItems(res.data || []); setCount(res.count || 0); setPage(1); } })
+      .catch(() => { if (!cancelled) { setItems([]); setCount(0); setError(true); } })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [ready, unknownRoute, fetchPage]);
 
-                    if (matchedType) {
-                        setSelectedType(matchedType.id);
-                        setSelectedBrand(null);
-                    } else if (matchedBrand) {
-                        setSelectedBrand(matchedBrand.id);
-                        setSelectedType(null);
-                    }
-                } else {
-                    setSelectedType(null);
-                    setSelectedBrand(null);
-                }
-            } else {
-                if (queryHasType) setSelectedType(urlTypeId);
-                if (queryHasBrand) setSelectedBrand(urlBrandId);
-            }
+  const hasMore = items.length < count;
 
-            if (searchParams.has('sort')) {
-                setSortBy(urlSort);
-            }
-        });
-    }, [category]);
+  const loadMore = useCallback(async () => {
+    if (loadingMore || loading || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await fetchPage(page + 1);
+      setItems((prev) => [...prev, ...(res.data || []).filter((p) => !prev.some((x) => x.id === p.id))]);
+      setCount(res.count || 0);
+      setPage((p) => p + 1);
+    } catch {
+      setError(true);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, loading, hasMore, fetchPage, page]);
 
-    // 2. Helper to synchronize state with URL search params
-    const syncFiltersToUrl = (newTypeId, newBrandId, newSort) => {
-        const params = new URLSearchParams();
-        if (newTypeId) params.set('typeId', newTypeId.toString());
-        if (newBrandId) params.set('brandId', newBrandId.toString());
-        if (newSort && newSort !== 'NameAsc') params.set('sort', newSort);
-        setSearchParams(params, { replace: true });
-    };
+  // Infinite scroll: load the next page when the end of the grid comes into view.
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasMore) return;
+    const observer = new IntersectionObserver((entries) => { if (entries[0].isIntersecting) loadMore(); }, { rootMargin: '600px' });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMore, loadMore]);
 
-    // 3. Fetch products whenever selected filters change
-    useEffect(() => {
-        const fetchFilteredProducts = async () => {
-            setLoading(true);
-            try {
-                const params = {
-                    pageSize: 50,
-                    typeId: selectedType || undefined,
-                    brandId: selectedBrand || undefined,
-                    sort: sortBy || "NameAsc"
-                };
-                const res = await api.products.getAll(params);
-                setProducts(res.data || []);
-            } catch (err) {
-                console.error("Failed to load catalog products:", err);
-                setProducts([]);
-            } finally {
-                setLoading(false);
-            }
-        };
+  const setQuery = (changes) => {
+    const next = new URLSearchParams(searchParams);
+    Object.entries(changes).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)));
+    setSearchParams(next, { replace: true });
+  };
 
-        fetchFilteredProducts();
-        window.addEventListener('catalog-updated', fetchFilteredProducts);
-        return () => window.removeEventListener('catalog-updated', fetchFilteredProducts);
-    }, [selectedType, selectedBrand, sortBy]);
+  const title = routeType?.name || routeBrand?.name || 'All products';
+  const subtitle = routeType
+    ? `Browse every ${routeType.name.toLowerCase()} we have in stock.`
+    : routeBrand ? `Everything from ${routeBrand.name} at Velora.` : 'The whole store in one place. Filter by category or brand.';
+  const activeBrand = brands?.find((b) => b.id === brandId);
 
-    const handleTypeChange = (e) => {
-        const val = e.target.value ? Number(e.target.value) : null;
-        setSelectedType(val);
-        syncFiltersToUrl(val, selectedBrand, sortBy);
-    };
-
-    const handleBrandChange = (e) => {
-        const val = e.target.value ? Number(e.target.value) : null;
-        setSelectedBrand(val);
-        syncFiltersToUrl(selectedType, val, sortBy);
-    };
-
-    const handleSortChange = (e) => {
-        const val = e.target.value;
-        setSortBy(val);
-        syncFiltersToUrl(selectedType, selectedBrand, val);
-    };
-
-    const resetFilters = () => {
-        setSelectedType(null);
-        setSelectedBrand(null);
-        setSortBy("NameAsc");
-        setSearchParams({}, { replace: true });
-        navigate('/category/all', { replace: true });
-    };
-
-    const pageTitle = selectedType 
-        ? types.find(t => t.id === selectedType)?.name 
-        : selectedBrand 
-        ? brands.find(b => b.id === selectedBrand)?.name 
-        : (category && category !== "all" ? decodeURIComponent(category) : "All Products");
-
+  if (unknownRoute) {
     return (
-        <PageTransition key={category}>
-            <div className='category_products'>
-                <div className='container'>
-                    
-                    {/* Catalog Header Banner */}
-                    <div className='catalog_header_banner'>
-                        <div className="banner_text">
-                            <span className="catalog_tag">Store Collection</span>
-                            <h2>{pageTitle}</h2>
-                            <p>Explore our premium collection of verified store products.</p>
-                        </div>
-                        <div className="catalog_stats">
-                            <span className="stats_count">{products.length}</span>
-                            <span className="stats_label">Products Available</span>
-                        </div>
-                    </div>
-
-                    {/* Filter and Sort Toolbar */}
-                    <div className='catalog_toolbar'>
-                        <div className='filters_group'>
-                            <div className="filter_item">
-                                <label><HiOutlineFunnel /> Category:</label>
-                                <select 
-                                    value={selectedType || ""} 
-                                    onChange={handleTypeChange}
-                                >
-                                    <option value="">All Categories</option>
-                                    {types.map(t => (
-                                        <option key={t.id} value={t.id}>{t.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div className="filter_item">
-                                <label>Brand:</label>
-                                <select 
-                                    value={selectedBrand || ""} 
-                                    onChange={handleBrandChange}
-                                >
-                                    <option value="">All Brands</option>
-                                    {brands.map(b => (
-                                        <option key={b.id} value={b.id}>{b.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            {(selectedType || selectedBrand) && (
-                                <button type="button" className="reset_filter_btn" onClick={resetFilters}>
-                                    <HiArrowPath /> Clear Filters
-                                </button>
-                            )}
-                        </div>
-
-                        <div className='sort_group'>
-                            <label>Sort by:</label>
-                            <select value={sortBy} onChange={handleSortChange}>
-                                <option value="NameAsc">Name (A to Z)</option>
-                                <option value="NameDesc">Name (Z to A)</option>
-                                <option value="PriceAsc">Price: Low to High</option>
-                                <option value="PriceDesc">Price: High to Low</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    {/* Products Grid */}
-                    {loading ? (
-                        <div className="catalog_loading_grid">
-                            <SlideProductLoading />
-                        </div>
-                    ) : products.length > 0 ? (
-                        <div className='products_grid'>
-                            {products.map((item) => (
-                                <Product item={item} key={item.id} />
-                            ))}
-                        </div>
-                    ) : (
-                        <div className='no_products_found'>
-                            <div className="empty_icon">🛍️</div>
-                            <h3>No products found</h3>
-                            <p>No products match the selected category or brand filters.</p>
-                            <button type="button" className="btn_clear" onClick={resetFilters}>
-                                View All Products
-                            </button>
-                        </div>
-                    )}
-
-                </div>
-            </div>
-        </PageTransition>
+      <div className="container" style={{ padding: '64px 0' }}>
+        <div className="empty-state">
+          <HiOutlineShoppingBag />
+          <h3>We couldn't find “{routeName}”</h3>
+          <p>That category or brand doesn't exist anymore.</p>
+          <Link to="/category/all" className="btn" style={{ margin: '0 auto' }}>See all products</Link>
+        </div>
+      </div>
     );
-}
+  }
 
-export default CategoryPage;
+  return (
+    <PageTransition key={category}>
+      <div className="container">
+        <header className="page-head">
+          <nav className="breadcrumb" aria-label="Breadcrumb">
+            <Link to="/">Home</Link><span>/</span>
+            {routeName !== 'all' ? <><Link to="/category/all">Shop</Link><span>/</span><span>{title}</span></> : <span>Shop</span>}
+          </nav>
+          <h1>{title}</h1>
+          <p>{subtitle}</p>
+        </header>
+
+        <div className="catalog_chips" role="list">
+          <Link role="listitem" to={`/category/all${sort ? `?sort=${sort}` : ''}`} className={`chip ${!typeId && !routeBrand ? 'active' : ''}`}>All</Link>
+          {(types || []).map((t) => (
+            <Link role="listitem" key={t.id} to={`/category/${encodeURIComponent(t.name)}${sort ? `?sort=${sort}` : ''}`}
+              className={`chip ${typeId === t.id ? 'active' : ''}`}>{t.name}</Link>
+          ))}
+        </div>
+
+        <div className="catalog_toolbar">
+          <p className="catalog_count" aria-live="polite">
+            {loading ? 'Loading…' : `${count} ${count === 1 ? 'product' : 'products'}`}
+          </p>
+          <div className="catalog_controls">
+            {!routeBrand && (
+              <label className="ctl">
+                <span>Brand</span>
+                <select className="select" value={brandId || ''} onChange={(e) => setQuery({ brandId: e.target.value })}>
+                  <option value="">All brands</option>
+                  {(brands || []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </label>
+            )}
+            <label className="ctl">
+              <span>Sort</span>
+              <select className="select" value={sort} onChange={(e) => setQuery({ sort: e.target.value })}>
+                {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+            </label>
+          </div>
+        </div>
+
+        {(activeBrand && !routeBrand) && (
+          <div className="active_filters">
+            <button type="button" className="chip" onClick={() => setQuery({ brandId: '' })}>
+              Brand: {activeBrand.name} <HiXMark />
+            </button>
+          </div>
+        )}
+
+        {loading ? (
+          <SlideProductLoading count={8} />
+        ) : items.length > 0 ? (
+          <>
+            <div className="product-grid">
+              {items.map((item) => <Product item={item} key={item.id} />)}
+              {loadingMore && Array.from({ length: 4 }, (_, i) => <ProductCardSkeleton key={`s${i}`} />)}
+            </div>
+            <div ref={sentinelRef} className="catalog_more">
+              {hasMore ? (
+                <button type="button" className="btn btn-ghost" onClick={loadMore} disabled={loadingMore}>
+                  {loadingMore ? 'Loading…' : `Show more (${count - items.length} left)`}
+                </button>
+              ) : (
+                count > PAGE_SIZE && <p>You've seen all {count} products.</p>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="empty-state">
+            <HiOutlineShoppingBag />
+            <h3>{error ? 'The store is taking a moment' : 'Nothing here yet'}</h3>
+            <p>{error ? 'We could not load the products. Please try again in a few seconds.' : 'No products match these filters.'}</p>
+            <button type="button" className="btn" style={{ margin: '0 auto' }}
+              onClick={() => (error ? window.location.reload() : navigate('/category/all'))}>
+              {error ? 'Try again' : 'Clear filters'}
+            </button>
+          </div>
+        )}
+      </div>
+    </PageTransition>
+  );
+}

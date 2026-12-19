@@ -7,7 +7,8 @@ import type {
   CustomerBasketDto,
   DeliveryMethodDto,
   OrderToReturnDto,
-  DashboardStatisticsDto
+  DashboardStatisticsDto,
+  CatalogStatsDto
 } from '../types/api';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
@@ -98,34 +99,13 @@ export const api = {
       if (params?.sort) query.append('sort', params.sort);
       if (params?.search) query.append('search', params.search);
       const q = query.toString();
-      const firstPage = await request<PaginatedResult<ProductDto>>(`/products${q ? `?${q}` : ''}`);
-
-      const requestedSize = params?.pageSize || 0;
-      if (requestedSize > 10 && firstPage.count > firstPage.data.length && !params?.pageIndex) {
-        const pageSize = firstPage.pageSize || 10;
-        const totalPages = Math.ceil(firstPage.count / pageSize);
-        const remainingPromises: Promise<PaginatedResult<ProductDto>>[] = [];
-        for (let p = 2; p <= totalPages; p++) {
-          const nextQuery = new URLSearchParams(query);
-          nextQuery.set('pageIndex', p.toString());
-          remainingPromises.push(request<PaginatedResult<ProductDto>>(`/products?${nextQuery.toString()}`));
-        }
-        const results = await Promise.all(remainingPromises);
-        let allData = [...firstPage.data];
-        for (const res of results) {
-          if (res.data) allData = allData.concat(res.data);
-        }
-        return {
-          ...firstPage,
-          data: allData.slice(0, requestedSize),
-          pageSize: allData.length
-        };
-      }
-      return firstPage;
+      return request<PaginatedResult<ProductDto>>(`/products${q ? `?${q}` : ''}`);
     },
     getById: (id: number) => request<ProductDto>(`/products/${id}`),
     getBrands: () => request<BrandDto[]>('/products/brands'),
     getTypes: () => request<TypeDto[]>('/products/types'),
+    /** Real numbers counted by the API: products, categories and brands on sale. */
+    getStats: () => request<CatalogStatsDto>('/products/stats'),
   },
 
   // Basket
@@ -176,6 +156,16 @@ export const api = {
   // Admin Dashboard & Management
   admin: {
     getDashboard: () => request<DashboardStatisticsDto>('/admin/dashboard'),
+    /** Every product, hidden ones included. */
+    getProducts: (params: { pageIndex?: number; pageSize?: number; search?: string } = {}) => {
+      const query = new URLSearchParams();
+      if (params.pageIndex) query.append('pageIndex', params.pageIndex.toString());
+      if (params.pageSize) query.append('pageSize', params.pageSize.toString());
+      if (params.search) query.append('search', params.search);
+      return request<PaginatedResult<ProductDto>>(`/admin/products?${query.toString()}`);
+    },
+    getBrands: () => request<BrandDto[]>('/admin/catalog/brands'),
+    getTypes: () => request<TypeDto[]>('/admin/catalog/types'),
     getAllOrders: () => request<OrderToReturnDto[]>('/admin/orders'),
     updateOrderStatus: (id: string, status: string) =>
       request<OrderToReturnDto>(`/admin/orders/${id}/status`, {

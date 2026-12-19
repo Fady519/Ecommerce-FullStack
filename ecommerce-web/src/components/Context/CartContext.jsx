@@ -1,204 +1,169 @@
-import React, { createContext, useEffect, useState, useCallback, useContext, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api } from '../../services/api';
 import { AuthContext } from './AuthContext';
 
 export const CartContext = createContext();
 
-function generateBasketId(suffix = '') {
-  const cleanSuffix = suffix.replace(/[^a-zA-Z0-9]/g, '').substring(0, 8);
-  return 'b_' + Math.random().toString(36).substring(2, 8) + '_' + Date.now().toString(36) + (cleanSuffix ? '_' + cleanSuffix : '');
+/** The API accepts 1-100 pieces per line. */
+export const MAX_PER_LINE = 100;
+
+const GUEST = 'guest';
+const keyFor = (user) => (user?.email ? `usr_${user.email.toLowerCase().replace(/[^a-z0-9]/g, '_')}` : GUEST);
+
+function newBasketId(key) {
+  const suffix = key.replace(/[^a-zA-Z0-9]/g, '').substring(0, 8);
+  return `b_${Math.random().toString(36).substring(2, 8)}_${Date.now().toString(36)}_${suffix}`;
 }
 
+function read(name, fallback) {
+  try {
+    const saved = localStorage.getItem(name);
+    return saved ? JSON.parse(saved) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function basketIdFor(key) {
+  let id = localStorage.getItem(`basket_id_${key}`);
+  if (!id) {
+    id = newBasketId(key);
+    localStorage.setItem(`basket_id_${key}`, id);
+  }
+  return id;
+}
+
+/** Highest quantity allowed for a line: the stock we know of, never more than the API limit. */
+const limitFor = (item) =>
+  Math.max(1, Math.min(MAX_PER_LINE, Number.isFinite(item?.stock) ? item.stock : MAX_PER_LINE));
+
+/** Puts the guest's lines into the signed-in shopper's cart (quantities add up, within the limits). */
+function merge(target, extra) {
+  const result = [...target];
+  for (const item of extra) {
+    const index = result.findIndex((i) => i.id === item.id);
+    if (index === -1) result.push(item);
+    else {
+      const merged = { ...result[index], ...item };
+      merged.quantity = Math.min(limitFor(merged), result[index].quantity + item.quantity);
+      result[index] = merged;
+    }
+  }
+  return result;
+}
+
+const toBasketLine = (item) => ({ id: Number(item.id), quantity: Number(item.quantity) || 1 });
+
+/**
+ * Cart and wishlist. Guests can fill both (kept in this browser); when they sign in, the guest cart and
+ * wishlist move into their account. A signed-in shopper's cart is also saved as a basket on the server,
+ * which is what checkout reads (prices always come from the server, never from here).
+ */
 export default function CartProvider({ children }) {
   const { user } = useContext(AuthContext);
+  const userKey = keyFor(user);
+  const isGuest = userKey === GUEST;
 
-  // Derive unique storage key per user (or null when logged out as guest)
-  const userKey = user?.email
-    ? `usr_${user.email.toLowerCase().replace(/[^a-z0-9]/g, '_')}`
-    : null;
+  const [basketId, setBasketId] = useState(() => basketIdFor(userKey));
+  const [cartItems, setCartItems] = useState(() => read(`cart_${userKey}`, []));
+  const [favorites, setFavorites] = useState(() => read(`favorites_${userKey}`, []));
+  const prevKeyRef = useRef(userKey);
+  const savedOnServerRef = useRef(false);
 
-  // Initialize per-user basket ID (only for authenticated users)
-  const [basketId, setBasketId] = useState(() => {
-    if (!userKey) return '';
-    const saved = localStorage.getItem(`basket_id_${userKey}`);
-    if (saved) return saved;
-    const newId = generateBasketId(userKey);
-    localStorage.setItem(`basket_id_${userKey}`, newId);
-    return newId;
-  });
-
-  // Initialize per-user cart items (empty for guests or new accounts)
-  const [cartItems, setCartItems] = useState(() => {
-    if (!userKey) return [];
-    try {
-      const saved = localStorage.getItem(`cart_${userKey}`);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  // Initialize per-user favorites (empty for guests or new accounts)
-  const [favorites, setFavorites] = useState(() => {
-    if (!userKey) return [];
-    try {
-      const savedFav = localStorage.getItem(`favorites_${userKey}`);
-      return savedFav ? JSON.parse(savedFav) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  // Track previous user to isolate carts between accounts
-  const prevUserKeyRef = useRef(userKey);
-
+  // Switching account (sign in / sign out) loads that account's cart; signing in also brings the guest cart along.
   useEffect(() => {
-    // One-time cleanup of any legacy guest or global keys from older version
-    localStorage.removeItem('cartItems');
-    localStorage.removeItem('basket_id');
-    localStorage.removeItem('favoritesItems');
-    localStorage.removeItem('favorites_guest');
-    localStorage.removeItem('cart_guest');
-    localStorage.removeItem('basket_id_guest');
-  }, []);
+    const prevKey = prevKeyRef.current;
+    if (prevKey === userKey) return;
+    prevKeyRef.current = userKey;
 
-  useEffect(() => {
-    if (prevUserKeyRef.current !== userKey) {
-      prevUserKeyRef.current = userKey;
-
-      if (!userKey) {
-        // When logged out, clear cart, basket, and favorites completely
-        setBasketId('');
-        setCartItems([]);
-        setFavorites([]);
-        return;
-      }
-
-      // 1. Get or create basket ID for newly active user
-      let currentBasketId = localStorage.getItem(`basket_id_${userKey}`);
-      if (!currentBasketId) {
-        currentBasketId = generateBasketId(userKey);
-        localStorage.setItem(`basket_id_${userKey}`, currentBasketId);
-      }
-      setBasketId(currentBasketId);
-
-      // 2. Load cart items for newly active user (empty for new accounts)
-      let userItems = [];
-      try {
-        const savedUserCart = localStorage.getItem(`cart_${userKey}`);
-        userItems = savedUserCart ? JSON.parse(savedUserCart) : [];
-      } catch {}
-      setCartItems(userItems);
-
-      // 3. Load favorites for newly active user
-      let userFavs = [];
-      try {
-        const savedUserFavs = localStorage.getItem(`favorites_${userKey}`);
-        userFavs = savedUserFavs ? JSON.parse(savedUserFavs) : [];
-      } catch {}
-      setFavorites(userFavs);
+    let items = read(`cart_${userKey}`, []);
+    let favs = read(`favorites_${userKey}`, []);
+    if (prevKey === GUEST && userKey !== GUEST) {
+      items = merge(items, read(`cart_${GUEST}`, []));
+      favs = [...favs, ...read(`favorites_${GUEST}`, []).filter((f) => !favs.some((x) => x.id === f.id))];
+      localStorage.removeItem(`cart_${GUEST}`);
+      localStorage.removeItem(`favorites_${GUEST}`);
     }
+    setBasketId(basketIdFor(userKey));
+    setCartItems(items);
+    setFavorites(favs);
   }, [userKey]);
 
-  // Sync basket to backend API
-  const syncBasketWithBackend = useCallback(async (currentId, items) => {
+  const syncBasket = useCallback(async (id, items) => {
     try {
-      if (!currentId) return;
-      const basketPayload = {
-        id: currentId,
-        items: items.map(item => ({
-          id: Number(item.id),
-          quantity: Number(item.quantity) || 1,
-          productName: item.title || item.name || '',
-          pictureUrl: Array.isArray(item.images) ? (item.images[0] || '') : (item.pictureUrl || ''),
-          price: Number(item.price) || 0
-        }))
-      };
-      await api.basket.update(basketPayload);
+      if (items.length === 0) {
+        // Nothing to delete unless this session saved the basket before.
+        if (savedOnServerRef.current) await api.basket.delete(id);
+      } else {
+        await api.basket.update({ id, items: items.map(toBasketLine) });
+        savedOnServerRef.current = true;
+      }
     } catch (err) {
-      // Graceful fallback if offline or network hiccup
-      console.warn('Basket backend sync warning:', err);
+      console.warn('Could not save the basket on the server:', err);
     }
   }, []);
 
-  // Save cartItems to user-specific local storage & sync with backend (only when logged in)
+  // Save locally on every change; signed-in carts are also saved on the server (debounced).
   useEffect(() => {
-    if (!userKey) return;
     localStorage.setItem(`cart_${userKey}`, JSON.stringify(cartItems));
-    if (basketId && cartItems.length > 0) {
-      syncBasketWithBackend(basketId, cartItems);
-    }
-  }, [cartItems, basketId, userKey, syncBasketWithBackend]);
+    if (isGuest || !basketId) return;
+    const t = setTimeout(() => syncBasket(basketId, cartItems), 400);
+    return () => clearTimeout(t);
+  }, [cartItems, basketId, userKey, isGuest, syncBasket]);
 
-  // Save favorites to user-specific local storage (only when logged in)
   useEffect(() => {
-    if (!userKey) return;
     localStorage.setItem(`favorites_${userKey}`, JSON.stringify(favorites));
   }, [favorites, userKey]);
 
-  const addToFavorite = (item) => {
-    setFavorites(prev => {
-      if (prev.some(i => i.id === item.id)) return prev;
-      return [...prev, item];
-    });
+  const addToFavorite = (item) =>
+    setFavorites((prev) => (prev.some((i) => i.id === item.id) ? prev : [...prev, item]));
+
+  const removeFromFavorites = (id) => setFavorites((prev) => prev.filter((i) => i.id !== id));
+
+  /**
+   * Adds pieces of a product. Returns false (and changes nothing) when that would go over the stock.
+   */
+  const addToCart = (item, quantity = 1) => {
+    const existing = cartItems.find((i) => i.id === item.id);
+    const merged = { ...existing, ...item };
+    const wanted = (existing?.quantity || 0) + quantity;
+    if (wanted > limitFor(merged)) return false;
+
+    setCartItems((prev) =>
+      prev.some((i) => i.id === item.id)
+        ? prev.map((i) => (i.id === item.id ? { ...i, ...item, quantity: wanted } : i))
+        : [...prev, { ...item, quantity }]);
+    return true;
   };
 
-  const removeFromFavorites = (id) => {
-    setFavorites(prev => prev.filter(i => i.id !== id));
-  };
+  const increaseQuantity = (id) =>
+    setCartItems((prev) => prev.map((i) => (i.id === id ? { ...i, quantity: Math.min(limitFor(i), i.quantity + 1) } : i)));
 
-  const addToCart = (item) => {
-    setCartItems(prevItems => {
-      const existingItem = prevItems.find(i => i.id === item.id);
-      if (existingItem) {
-        return prevItems.map(i =>
-          i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i
-        );
-      } else {
-        return [...prevItems, { ...item, quantity: 1 }];
-      }
-    });
+  const decreaseQuantity = (id) =>
+    setCartItems((prev) => prev.map((i) => (i.id === id && i.quantity > 1 ? { ...i, quantity: i.quantity - 1 } : i)));
 
-    // Remove from favorites when added to cart
-    setFavorites(prevFavs => prevFavs.filter(fav => fav.id !== item.id));
-  };
+  const removeFromCart = (id) => setCartItems((prev) => prev.filter((i) => i.id !== id));
 
-  const increaseQuantity = (id) => {
-    setCartItems(prevItems =>
-      prevItems.map(item =>
-        item.id === id ? { ...item, quantity: item.quantity + 1 } : item
-      )
-    );
-  };
+  /** Brings prices, names and stock up to date with the catalog (used by the cart page). */
+  const refreshItems = (fresh) =>
+    setCartItems((prev) => prev.map((i) => {
+      const p = fresh.find((f) => f.id === i.id);
+      return p ? { ...i, name: p.name, title: p.name, price: p.price, stock: p.stock, pictureUrl: p.pictureUrl } : i;
+    }));
 
-  const decreaseQuantity = (id) => {
-    setCartItems(prevItems =>
-      prevItems.map(item =>
-        item.id === id && item.quantity > 1
-          ? { ...item, quantity: item.quantity - 1 }
-          : item
-      )
-    );
-  };
-
-  const removeFromCart = (id) => {
-    setCartItems(prevItems => prevItems.filter(item => item.id !== id));
-  };
-
+  /** After an order: empty the cart and start a new basket for the next one. */
   const clearCart = async () => {
+    const oldId = basketId;
     setCartItems([]);
     localStorage.removeItem(`cart_${userKey}`);
+    const id = newBasketId(userKey);
+    localStorage.setItem(`basket_id_${userKey}`, id);
+    setBasketId(id);
     try {
-      if (basketId) {
-        await api.basket.delete(basketId);
-      }
+      if (oldId) await api.basket.delete(oldId);
     } catch (err) {
-      console.warn('Error clearing basket on backend:', err);
+      console.warn('Could not delete the old basket:', err);
     }
-    // Generate fresh basket ID for this user for future orders
-    const newId = generateBasketId(userKey);
-    localStorage.setItem(`basket_id_${userKey}`, newId);
-    setBasketId(newId);
   };
 
   return (
@@ -210,6 +175,7 @@ export default function CartProvider({ children }) {
         increaseQuantity,
         decreaseQuantity,
         removeFromCart,
+        refreshItems,
         clearCart,
         favorites,
         addToFavorite,

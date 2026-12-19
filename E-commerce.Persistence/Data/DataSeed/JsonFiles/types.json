@@ -1,8 +1,38 @@
 [
-  { "Name": "Tops" },
-  { "Name": "Bottoms" },
-  { "Name": "Outerwear & Dresses" },
-  { "Name": "Accessories & Footwear" },
-  { "Name": "Electronics & Audio" },
-  { "Name": "Watches & Jewelry" }
+  {
+    "Name": "Tops"
+  },
+  {
+    "Name": "Bottoms"
+  },
+  {
+    "Name": "Outerwear & Dresses"
+  },
+  {
+    "Name": "Shoes"
+  },
+  {
+    "Name": "Bags & Accessories"
+  },
+  {
+    "Name": "Watches & Jewelry"
+  },
+  {
+    "Name": "Smartphones"
+  },
+  {
+    "Name": "Laptops & Tablets"
+  },
+  {
+    "Name": "Electronics & Audio"
+  },
+  {
+    "Name": "Beauty & Fragrance"
+  },
+  {
+    "Name": "Home & Kitchen"
+  },
+  {
+    "Name": "Sports"
+  }
 ]

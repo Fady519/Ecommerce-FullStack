@@ -27,31 +27,48 @@ namespace E_commerce.Services
             _imageService = imageService;
         }
 
-        public async Task<IEnumerable<BrandDTO>> GetAllBrandsAsync()
+        public async Task<IEnumerable<BrandDTO>> GetAllBrandsAsync(bool inUseOnly = false)
         {
             var Brands = await _unitOfWork.GetRepository<ProductBrand, int>().GetAllAsync();
-            return Brands.Select(b => b.ToDto()).ToList();
+            if (inUseOnly)
+            {
+                var inUse = (await _unitOfWork.GetActiveCatalogSummaryAsync()).BrandIds.ToHashSet();
+                Brands = Brands.Where(b => inUse.Contains(b.ID));
+            }
+            return Brands.OrderBy(b => b.Name).Select(b => b.ToDto()).ToList();
         }
 
-        public async Task<PaginatedResult<ProductDTO>> GetAllProductsAsync(ProductQueryParams queryParams)
+        public async Task<CatalogStatsDTO> GetCatalogStatsAsync()
         {
-            var Spec = new ProductWithTypeAndBrandSpecifications(queryParams);
+            var summary = await _unitOfWork.GetActiveCatalogSummaryAsync();
+            return new CatalogStatsDTO(summary.ProductCount, summary.TypeIds.Count, summary.BrandIds.Count);
+        }
+
+        public async Task<PaginatedResult<ProductDTO>> GetAllProductsAsync(ProductQueryParams queryParams, bool includeInactive = false)
+        {
+            var Spec = new ProductWithTypeAndBrandSpecifications(queryParams, includeInactive);
             var Products = await _unitOfWork.GetRepository<Product, int>().GetAllAsync(Spec);
             var DataToReturn = Products.Select(p => p.ToDto(_pictures)).ToList();
-            var CountSpec = new ProductCountSpecification(queryParams);
+            var CountSpec = new ProductCountSpecification(queryParams, includeInactive);
             var CountOfAllProducts = await _unitOfWork.GetRepository<Product, int>().CountAsync(CountSpec);
             return new PaginatedResult<ProductDTO>(queryParams.PageIndex, queryParams.PageSize, CountOfAllProducts, DataToReturn);
         }
 
-        public async Task<IEnumerable<TypeDTO>> GetAllTypesAsync()
+        public async Task<IEnumerable<TypeDTO>> GetAllTypesAsync(bool inUseOnly = false)
         {
             var types = await _unitOfWork.GetRepository<ProductType, int>().GetAllAsync();
-            return types.Select(t => t.ToDto()).ToList();
+            if (inUseOnly)
+            {
+                var inUse = (await _unitOfWork.GetActiveCatalogSummaryAsync()).TypeIds.ToHashSet();
+                types = types.Where(t => inUse.Contains(t.ID));
+            }
+            // Categories keep the order they were created in (the seed lists them as a shop menu would).
+            return types.OrderBy(t => t.ID).Select(t => t.ToDto()).ToList();
         }
 
-        public async Task<Result<ProductDTO>> GetProductByIdAsync(int id)
+        public async Task<Result<ProductDTO>> GetProductByIdAsync(int id, bool includeInactive = false)
         {
-            var Spec = new ProductWithTypeAndBrandSpecifications(id);
+            var Spec = new ProductWithTypeAndBrandSpecifications(id, includeInactive);
             var Product = await _unitOfWork.GetRepository<Product, int>().GetById(Spec);
             if (Product == null)
                 return Errors.NotFound("Product.NotFound" , $"Product With id {id} is Not Found");

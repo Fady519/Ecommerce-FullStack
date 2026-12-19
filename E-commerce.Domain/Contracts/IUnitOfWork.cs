@@ -21,7 +21,15 @@ namespace E_commerce.Domain.Contracts
 
         /// <summary>Puts pieces back (cancelled or replaced order), in one SQL statement.</summary>
         Task ReleaseStockAsync(int productId, int quantity);
+
+        /// <summary>What the shop really sells right now: active products and the brands/categories they use.</summary>
+        Task<ActiveCatalogSummary> GetActiveCatalogSummaryAsync();
     }
+
+    /// <param name="ProductCount">Products shoppers can see.</param>
+    /// <param name="BrandIds">Brands that have at least one of them.</param>
+    /// <param name="TypeIds">Categories that have at least one of them.</param>
+    public sealed record ActiveCatalogSummary(int ProductCount, IReadOnlyList<int> BrandIds, IReadOnlyList<int> TypeIds);
 
     public interface IUnitOfWorkTransaction : IAsyncDisposable
     {

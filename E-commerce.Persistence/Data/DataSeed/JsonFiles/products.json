@@ -68,7 +68,7 @@
     "Price": 600,
     "Stock": 30,
     "PictureUrl": "images/products/CasualSneakers.jpg",
-    "Type": "Accessories & Footwear",
+    "Type": "Shoes",
     "Brand": "Nike"
   },
   {
@@ -113,7 +113,7 @@
     "Price": 150,
     "Stock": 45,
     "PictureUrl": "images/products/WoolScarf.jpg",
-    "Type": "Accessories & Footwear",
+    "Type": "Bags & Accessories",
     "Brand": "ZARA"
   },
   {
@@ -122,7 +122,7 @@
     "Price": 750,
     "Stock": 20,
     "PictureUrl": "images/products/acc1.jpg",
-    "Type": "Accessories & Footwear",
+    "Type": "Shoes",
     "Brand": "Activ"
   },
   {
@@ -149,7 +149,7 @@
     "Price": 280,
     "Stock": 35,
     "PictureUrl": "images/products/acc4.jpg",
-    "Type": "Accessories & Footwear",
+    "Type": "Bags & Accessories",
     "Brand": "ZARA"
   },
   {

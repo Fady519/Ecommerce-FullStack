@@ -44,6 +44,15 @@ namespace E_commerce.Persistence.Repositories
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.Stock, p => p.Stock + quantity));
         }
 
+        public async Task<ActiveCatalogSummary> GetActiveCatalogSummaryAsync()
+        {
+            var active = dbContext.Products.AsNoTracking().Where(p => p.IsActive);
+            var count = await active.CountAsync();
+            var brandIds = await active.Select(p => p.BrandId).Distinct().ToListAsync();
+            var typeIds = await active.Select(p => p.TypeId).Distinct().ToListAsync();
+            return new ActiveCatalogSummary(count, brandIds, typeIds);
+        }
+
         private sealed class Transaction(IDbContextTransaction inner) : IUnitOfWorkTransaction
         {
             public Task CommitAsync() => inner.CommitAsync();

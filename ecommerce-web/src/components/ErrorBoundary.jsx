@@ -31,28 +31,12 @@ export default class ErrorBoundary extends React.Component {
           justifyContent: 'center',
           padding: '40px 20px',
           textAlign: 'center',
-          fontFamily: 'system-ui, sans-serif'
         }}>
-          <h2 style={{ fontSize: '24px', color: '#ef4444', marginBottom: '12px' }}>
-            Something went wrong while displaying the page
-          </h2>
-          <p style={{ color: '#64748b', maxWidth: '500px', marginBottom: '24px', lineHeight: 1.6 }}>
-            {this.state.error?.message || 'An unexpected rendering error occurred.'}
+          <h2 style={{ fontSize: '26px', marginBottom: '10px' }}>Something went wrong on this page</h2>
+          <p style={{ maxWidth: '460px', marginBottom: '24px', lineHeight: 1.6 }}>
+            Please go back to the home page and try again. Your cart is saved.
           </p>
-          <button 
-            onClick={this.handleReset}
-            style={{
-              padding: '12px 26px',
-              borderRadius: '8px',
-              background: '#0090f0',
-              color: '#ffffff',
-              border: 'none',
-              fontWeight: '700',
-              cursor: 'pointer'
-            }}
-          >
-            Reload Home Page
-          </button>
+          <button type="button" className="btn" onClick={this.handleReset}>Back to home</button>
         </div>
       );
     }

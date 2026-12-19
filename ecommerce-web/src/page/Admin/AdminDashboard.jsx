@@ -18,6 +18,7 @@ import {
   HiOutlineEye,
   HiOutlineArrowTrendingUp
 } from 'react-icons/hi2';
+import { formatPrice, onImageError, productImage, STORE } from '../../lib/store';
 import './AdminDashboard.css';
 
 export default function AdminDashboard() {
@@ -87,7 +88,8 @@ export default function AdminDashboard() {
     productBrandId: '',
     productTypeId: '',
     image: null,
-    pictureUrl: ''
+    pictureUrl: '',
+    isActive: true
   });
 
   // Catalog form states
@@ -114,8 +116,8 @@ export default function AdminDashboard() {
   const loadCatalogData = async () => {
     try {
       const [brandsData, typesData] = await Promise.all([
-        api.products.getBrands(),
-        api.products.getTypes()
+        api.admin.getBrands(),
+        api.admin.getTypes()
       ]);
       const bList = Array.isArray(brandsData) ? brandsData : (brandsData?.value || brandsData?.data || []);
       const tList = Array.isArray(typesData) ? typesData : (typesData?.value || typesData?.data || []);
@@ -136,9 +138,13 @@ export default function AdminDashboard() {
   const loadProducts = async () => {
     setLoading(true);
     try {
-      const res = await api.products.getAll({ pageSize: 120 });
-      setProducts(res.data || []);
-    } catch (err) {
+      // Every product, hidden ones included, 48 per request (the API's page limit).
+      const first = await api.admin.getProducts({ pageSize: 48, pageIndex: 1 });
+      const pages = Math.ceil((first.count || 0) / 48);
+      const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) =>
+        api.admin.getProducts({ pageSize: 48, pageIndex: i + 2 })));
+      setProducts([first, ...rest].flatMap((r) => r.data || []));
+    } catch {
       toast.error("Failed to load products");
     } finally {
       setLoading(false);
@@ -167,7 +173,8 @@ export default function AdminDashboard() {
         productBrandId: prod.productBrandId?.toString() || brands[0]?.id?.toString() || '1',
         productTypeId: prod.productTypeId?.toString() || types[0]?.id?.toString() || '1',
         image: null,
-        pictureUrl: prod.pictureUrl || ''
+        pictureUrl: prod.pictureUrl || '',
+        isActive: prod.isActive !== false
       });
     } else {
       setEditingProduct(null);
@@ -180,7 +187,8 @@ export default function AdminDashboard() {
         productBrandId: brands[0]?.id?.toString() || '1',
         productTypeId: types[0]?.id?.toString() || '1',
         image: null,
-        pictureUrl: ''
+        pictureUrl: '',
+        isActive: true
       });
     }
     setIsProductModalOpen(true);
@@ -208,6 +216,7 @@ export default function AdminDashboard() {
     formData.append('ProductBrandId', brandId);
     formData.append('TypeId', typeId);
     formData.append('ProductTypeId', typeId);
+    formData.append('IsActive', String(productForm.isActive));
 
     if (productForm.image) {
       formData.append('Image', productForm.image);
@@ -264,6 +273,8 @@ export default function AdminDashboard() {
     formData.append('Stock', newStock.toString());
     formData.append('BrandId', String(prod.productBrandId));
     formData.append('TypeId', String(prod.productTypeId));
+    // Keep the product's visibility: the API would otherwise treat a missing value as "show it".
+    formData.append('IsActive', String(prod.isActive !== false));
     // No PictureUrl: the API keeps the current picture (sending back the absolute URL it returned would store that URL instead).
 
     try {
@@ -271,7 +282,7 @@ export default function AdminDashboard() {
       setProducts(prev => prev.map(p => p.id === prod.id ? { ...p, stock: newStock } : p));
       toast.success(`Stock for ${prod.name} updated to ${newStock}`);
       window.dispatchEvent(new CustomEvent('catalog-updated'));
-    } catch (err) {
+    } catch {
       toast.error("Failed to update stock");
     }
   };
@@ -390,7 +401,7 @@ export default function AdminDashboard() {
       <div className="admin_header_bar">
         <div className="admin_header_title">
           <h1>
-            <span>⚡ LuxeStore</span> Admin Console
+            <span>{STORE.name}</span> Admin Console
           </h1>
           <p>Full control over catalog inventory, customer orders, brands, and store revenue analytics.</p>
         </div>
@@ -451,7 +462,7 @@ export default function AdminDashboard() {
               </div>
               <div className="stat_info_col">
                 <span className="stat_label">Total Revenue</span>
-                <span className="stat_value">${(stats.totalSales || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <span className="stat_value">{formatPrice(stats.totalSales || 0)}</span>
               </div>
             </div>
 
@@ -471,7 +482,7 @@ export default function AdminDashboard() {
               </div>
               <div className="stat_info_col">
                 <span className="stat_label">Catalog Products</span>
-                <span className="stat_value">{products.length || 111}</span>
+                <span className="stat_value">{products.length}</span>
               </div>
             </div>
 
@@ -481,7 +492,7 @@ export default function AdminDashboard() {
               </div>
               <div className="stat_info_col">
                 <span className="stat_label">Active Customers</span>
-                <span className="stat_value">{customersList.length || 1}</span>
+                <span className="stat_value">{customersList.length}</span>
               </div>
             </div>
 
@@ -513,13 +524,13 @@ export default function AdminDashboard() {
                 const days = stats.dailySales || [];
                 const max = Math.max(0, ...days.map(d => d.total || 0));
                 return days.map((item) => {
-                  const amount = (item.total || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+                  const amount = formatPrice(Math.round(item.total || 0));
                   const day = new Date(`${item.date}T00:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' });
                   const height = max > 0 ? `${Math.max(2, Math.round(((item.total || 0) / max) * 100))}%` : '2%';
                   return (
                     <div key={item.date} className="chart_bar_col">
-                      <span className="chart_bar_amount">${amount}</span>
-                      <div className="chart_bar_fill" style={{ height }} title={`${item.date} · Sales: $${amount}`} />
+                      <span className="chart_bar_amount">{amount}</span>
+                      <div className="chart_bar_fill" style={{ height }} title={`${item.date} · Sales: ${amount}`} />
                       <span className="chart_bar_label">{day}</span>
                     </div>
                   );
@@ -583,7 +594,7 @@ export default function AdminDashboard() {
                   </table>
                 </div>
               ) : (
-                <p style={{ color: '#10b981', fontSize: '14px', fontWeight: 600 }}>
+                <p style={{ color: 'var(--success)', fontSize: '14px', fontWeight: 600 }}>
                   ✓ All inventory levels are healthy!
                 </p>
               )}
@@ -639,9 +650,7 @@ export default function AdminDashboard() {
                     </thead>
                     <tbody>
                       {paginatedProducts.map(p => {
-                        const imgUrl = (p.pictureUrl?.startsWith('http') || p.pictureUrl?.startsWith('/')) 
-                          ? p.pictureUrl 
-                          : ('/' + (p.pictureUrl || 'src/img/no-results.png'));
+                        const imgUrl = productImage(p);
 
                         return (
                           <tr key={p.id}>
@@ -650,13 +659,16 @@ export default function AdminDashboard() {
                                 src={imgUrl} 
                                 alt={p.name} 
                                 className="table_img_thumbnail"
-                                onError={(e) => { e.target.src = '/src/img/no-results.png'; }}
+                                onError={onImageError}
                               />
                             </td>
-                            <td style={{ fontWeight: 600, maxWidth: '240px' }}>{p.name}</td>
+                            <td style={{ fontWeight: 600, maxWidth: '240px' }}>
+                              {p.name}
+                              {p.isActive === false && <span className="badge badge-neutral" style={{ marginLeft: 8 }}>Hidden</span>}
+                            </td>
                             <td><span className="status_pill shipped">{p.productType}</span></td>
                             <td>{p.productBrand}</td>
-                            <td style={{ fontWeight: 700 }}>${Number(p.price).toFixed(2)}</td>
+                            <td style={{ fontWeight: 700 }}>{formatPrice(p.price)}</td>
                             <td>
                               <div className="stock_quick_control">
                                 <button 
@@ -934,7 +946,7 @@ export default function AdminDashboard() {
                           </td>
                           <td style={{ fontWeight: 600 }}>{ord.userEmail}</td>
                           <td>{new Date(ord.orderDate).toLocaleDateString()}</td>
-                          <td style={{ fontWeight: 800 }}>${Number(ord.total).toFixed(2)}</td>
+                          <td style={{ fontWeight: 800 }}>{formatPrice(ord.total)}</td>
                           <td>
                             <span className={`status_pill ${statusClass}`}>
                               {currentStatus}
@@ -995,7 +1007,7 @@ export default function AdminDashboard() {
                   <tr>
                     <th>Customer Email</th>
                     <th>Total Orders Placed</th>
-                    <th>Lifetime Spend ($)</th>
+                    <th>Lifetime spend</th>
                     <th>Last Order Date</th>
                   </tr>
                 </thead>
@@ -1009,7 +1021,7 @@ export default function AdminDashboard() {
                         </span>
                       </td>
                       <td style={{ fontWeight: 800, color: 'var(--main-color)' }}>
-                        ${c.totalSpent.toFixed(2)}
+                        {formatPrice(c.totalSpent)}
                       </td>
                       <td>{new Date(c.lastOrderDate).toLocaleDateString()}</td>
                     </tr>
@@ -1048,7 +1060,7 @@ export default function AdminDashboard() {
               <div className="order_detail_col">
                 <span>Total Amount</span>
                 <strong style={{ color: 'var(--main-color)', fontSize: '16px' }}>
-                  ${Number(viewingOrder.total).toFixed(2)}
+                  {formatPrice(viewingOrder.total)}
                 </strong>
               </div>
             </div>
@@ -1073,7 +1085,7 @@ export default function AdminDashboard() {
                 <div key={i} className="order_breakdown_item">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <img 
-                      src={item.pictureUrl || '/src/img/no-results.png'} 
+                      src={productImage(item)} 
                       alt={item.productName} 
                       style={{ width: '40px', height: '40px', borderRadius: '6px', objectFit: 'contain' }}
                     />
@@ -1083,7 +1095,7 @@ export default function AdminDashboard() {
                     </div>
                   </div>
                   <span style={{ fontWeight: 700, fontSize: '14px' }}>
-                    ${Number(item.price * item.quantity).toFixed(2)}
+                    {formatPrice(item.price * item.quantity)}
                   </span>
                 </div>
               ))}
@@ -1138,7 +1150,7 @@ export default function AdminDashboard() {
 
               <div className="form_grid_2">
                 <div className="admin_form_group">
-                  <label>Price ($) *</label>
+                  <label>Price (EGP) *</label>
                   <input 
                     type="number" 
                     step="0.01" 
@@ -1189,8 +1201,18 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
+              <label className="admin_form_group" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={productForm.isActive}
+                  onChange={(e) => setProductForm({ ...productForm, isActive: e.target.checked })}
+                  style={{ width: 18, height: 18, accentColor: 'var(--text)' }}
+                />
+                <span>Show this product in the store</span>
+              </label>
+
               <div className="admin_form_group">
-                <label>Upload Product Image (Instant Store Publish)</label>
+                <label>Product image</label>
                 <input 
                   type="file" 
                   accept="image/*"

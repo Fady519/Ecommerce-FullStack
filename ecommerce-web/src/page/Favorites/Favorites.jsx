@@ -1,57 +1,33 @@
-
-import React, { useContext } from 'react';
-import { CartContext } from '../../components/Context/CartContext';
+import { useContext } from 'react';
+import { Link } from 'react-router-dom';
+import { HiOutlineHeart } from 'react-icons/hi2';
 import PageTransition from '../../components/PageTransition';
 import Product from '../../components/slideProducts/Product';
-import { Link } from "react-router-dom";
-import noResults from "../../img/no-results.png";
-import '../CategoryPage/CategoryPage.css';
+import { CartContext } from '../../components/Context/CartContext';
 
-function Favorites() {
-    const { favorites } = useContext(CartContext);
+export default function Favorites() {
+  const { favorites } = useContext(CartContext);
 
-    return (
-        <PageTransition>
-            <div className='category_products favoritesPage'>
-                <div className='container'>
-                    {favorites.length === 0 ? (
-                        <div className="container no-results-container">
-                            <div className="no-results">
-                                <img src={noResults} alt="no favorites" style={{ maxWidth: '180px', margin: '0 auto 20px' }} />
-                                <h2>No Favorites Yet</h2>
-                                <p className="empty-fav">
-                                    You haven't saved any favorite products yet ❤️
-                                </p>
-                                <Link to="/" className="back-home" style={{ display: 'inline-block', marginTop: '15px' }}>
-                                    Start Browsing Products
-                                </Link>
-                            </div>
-                        </div>
-                    ) : (
-                        <>
-                            <div className='catalog_header_banner'>
-                                <div className="banner_text">
-                                    <span className="catalog_tag">Saved Wishlist</span>
-                                    <h2>My Favorite Products</h2>
-                                    <p>Your saved favorites are always ready to be added to your shopping cart.</p>
-                                </div>
-                                <div className="catalog_stats">
-                                    <span className="stats_count">{favorites.length}</span>
-                                    <span className="stats_label">Saved Products</span>
-                                </div>
-                            </div>
-
-                            <div className='products_grid'>
-                                {favorites.map((item) => (
-                                    <Product item={item} key={item.id} />
-                                ))}
-                            </div>
-                        </>
-                    )}
-                </div>
-            </div>
-        </PageTransition>
-    );
+  return (
+    <PageTransition>
+      <div className="container">
+        <header className="page-head">
+          <h1>Your wishlist</h1>
+          <p>{favorites.length > 0 ? `${favorites.length} saved ${favorites.length === 1 ? 'item' : 'items'}. Prices and stock are shown as they are today.` : 'Tap the heart on any product to save it for later.'}</p>
+        </header>
+        {favorites.length > 0 ? (
+          <div className="product-grid">
+            {favorites.map((item) => <Product key={item.id} item={item} />)}
+          </div>
+        ) : (
+          <div className="empty-state">
+            <HiOutlineHeart />
+            <h3>Nothing saved yet</h3>
+            <p>Your favourite finds will show up here.</p>
+            <Link to="/category/all" className="btn" style={{ margin: '0 auto' }}>Browse products</Link>
+          </div>
+        )}
+      </div>
+    </PageTransition>
+  );
 }
-
-export default Favorites;

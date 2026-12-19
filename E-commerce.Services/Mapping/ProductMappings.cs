@@ -22,6 +22,7 @@ namespace E_commerce.Services.Mapping
             PictureUrl = pictures.Build(product.PictureUrl),
             Price = product.Price,
             Stock = product.Stock,
+            IsActive = product.IsActive,
             ProductBrand = product.ProductBrand?.Name ?? string.Empty,
             ProductBrandId = product.BrandId,
             ProductType = product.ProductType?.Name ?? string.Empty,

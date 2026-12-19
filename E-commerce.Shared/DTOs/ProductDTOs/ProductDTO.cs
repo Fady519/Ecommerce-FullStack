@@ -31,6 +31,9 @@ namespace E_commerce.Shared.DTOs.ProductDTOs
         /// <summary>Id of the brand, so the admin edit form can preselect it.</summary>
         public int ProductBrandId { get; set; }
 
+        /// <summary>false = hidden from the shop (only the admin console lists it).</summary>
+        public bool IsActive { get; set; }
+
 
 
 

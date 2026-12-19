@@ -35,7 +35,7 @@ describe('Product Card Component', () => {
     );
 
     expect(screen.getByText('Wireless Noise-Canceling Headphones')).toBeInTheDocument();
-    expect(screen.getByText('$199.99')).toBeInTheDocument();
+    expect(screen.getByText(/EGP\s199\.99/)).toBeInTheDocument();
     expect(screen.getByText('Sony')).toBeInTheDocument();
 
     const img = screen.getByAltText('Wireless Noise-Canceling Headphones');
@@ -48,7 +48,7 @@ describe('Product Card Component', () => {
       <BrowserRouter>
         <AuthContext.Provider value={{ isAuthenticated: true, user: { email: 'user@test.com' } }}>
           <CartContext.Provider value={{
-            cartItems: [{ id: 42, name: 'Wireless Noise-Canceling Headphones', price: 199.99 }],
+            cartItems: [{ id: 42, name: 'Wireless Noise-Canceling Headphones', price: 199.99, quantity: 1 }],
             favorites: [],
             addToCart: vi.fn(),
             addToFavorites: vi.fn()

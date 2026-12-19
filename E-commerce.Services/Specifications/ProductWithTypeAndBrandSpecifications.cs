@@ -11,14 +11,15 @@ namespace E_commerce.Services.Specifications
     internal class ProductWithTypeAndBrandSpecifications : BaseSpecifications<Product , int>
     {
 
-        public ProductWithTypeAndBrandSpecifications(int id) : base(P=>P.ID == id)
+        public ProductWithTypeAndBrandSpecifications(int id, bool includeInactive = false)
+            : base(P => P.ID == id && (includeInactive || P.IsActive))
         {
             AddInclude(P => P.ProductType);
             AddInclude(P => P.ProductBrand);
         }
 
-        public ProductWithTypeAndBrandSpecifications(ProductQueryParams queryParams) 
-            : base(ProductSpecificationHelper.GetProductCriteria(queryParams))
+        public ProductWithTypeAndBrandSpecifications(ProductQueryParams queryParams, bool includeInactive = false)
+            : base(ProductSpecificationHelper.GetProductCriteria(queryParams, includeInactive))
         {
         
             AddInclude(P=>P.ProductType);
@@ -40,6 +41,10 @@ namespace E_commerce.Services.Specifications
 
                 case ProductSortingOptions.PriceDesc:
                     AddOrderByDescending(P => P.Price);
+                    break;
+
+                case ProductSortingOptions.Newest:
+                    AddOrderByDescending(P => P.ID);
                     break;
 
                 default:

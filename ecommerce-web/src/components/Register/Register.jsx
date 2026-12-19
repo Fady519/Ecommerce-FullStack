@@ -1,6 +1,6 @@
 import React, { useContext, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { AuthContext } from '../Context/AuthContext';
 import { ApiError } from '../../services/api';
@@ -10,15 +10,16 @@ export default function Register() {
   const { register: registerField, handleSubmit, watch, setError, formState: { errors } } = useForm();
   const password = watch("password");
   const navigate = useNavigate();
+  const location = useLocation();
   const { register: registerUser } = useContext(AuthContext);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const onSubmit = async (data) => {
     setIsSubmitting(true);
     try {
-      const user = await registerUser(data.fullName, data.email, data.password, data.phoneNumber || "01000000000");
+      const user = await registerUser(data.fullName, data.email, data.password, data.phoneNumber?.trim() || undefined);
       toast.success(`Account created! Welcome, ${user.displayName}!`);
-      navigate("/", { replace: true });
+      navigate(location.state?.from?.pathname || "/", { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.errors) {
         // Map backend validation errors directly under their respective input fields
@@ -54,8 +55,8 @@ export default function Register() {
   return (
     <div className="auth_container">
       <div className="auth_card">
-        <h2>Create Account</h2>
-        <p>Join us today! It only takes a minute.</p>
+        <h1>Create your account</h1>
+        <p>Save your cart, track your orders and check out faster.</p>
 
         <form onSubmit={handleSubmit(onSubmit)}>
           <div className="input_group">
@@ -105,7 +106,7 @@ export default function Register() {
                 minLength: { value: 6, message: "Min length is 6 characters" } 
               })} 
             />
-            <small style={{ display: 'block', color: '#777', fontSize: '11px', marginTop: '4px' }}>
+            <small style={{ display: 'block', color: 'var(--muted)', fontSize: '12px', marginTop: '4px' }}>
               Must have at least 8 characters, uppercase, lowercase, and numbers.
             </small>
             {errors.password && <span className="error_msg">{errors.password.message}</span>}
@@ -131,7 +132,7 @@ export default function Register() {
         </form>
 
         <div className="auth_footer">
-          <p>Already have an account? <Link to="/login">Login here</Link></p>
+          <p>Already have an account? <Link to="/login" state={location.state}>Sign in</Link></p>
         </div>
       </div>
     </div>

@@ -72,6 +72,8 @@ namespace E_commerce.Services
             // can never both buy the last piece. The price always comes from the database, never from the client.
             foreach (var item in Basket.Items)
             {
+                if (!item.Product.IsActive)
+                    return Errors.Conflict("Order.ProductUnavailable", $"Product '{item.Product.Name}' is no longer sold.");
                 if (!await UnitOfWork.TryReserveStockAsync(item.ProductId, item.Quantity))
                     return Errors.Conflict("Order.OutOfStock", $"Product '{item.Product.Name}' does not have enough stock left.");
             }

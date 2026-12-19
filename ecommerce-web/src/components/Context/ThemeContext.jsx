@@ -5,9 +5,9 @@ export const ThemeContext = createContext();
 export default function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('theme');
-    if (saved) return saved;
-    // Default to dark mode for modern high-tech aesthetic
-    return 'dark';
+    if (saved === 'light' || saved === 'dark') return saved;
+    // First visit: follow the device setting.
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   });
 
   useEffect(() => {

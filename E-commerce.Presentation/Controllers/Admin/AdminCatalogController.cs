@@ -3,6 +3,7 @@ using E_commerce.Shared.DTOs.ProductDTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OutputCaching;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace E_commerce.Presentation.Controllers.Admin
@@ -11,6 +12,14 @@ namespace E_commerce.Presentation.Controllers.Admin
     [Authorize(Policy = AuthPolicies.AdminOnly)]
     public class AdminCatalogController(IProductService productService, IOutputCacheStore cacheStore) : ApiBaseController
     {
+        /// <summary>All brands, also the ones with no product on sale (the shop's list hides those).</summary>
+        [HttpGet("brands")]
+        public async Task<ActionResult<IEnumerable<BrandDTO>>> GetBrands() => Ok(await productService.GetAllBrandsAsync());
+
+        /// <summary>All categories, also the empty ones.</summary>
+        [HttpGet("types")]
+        public async Task<ActionResult<IEnumerable<TypeDTO>>> GetTypes() => Ok(await productService.GetAllTypesAsync());
+
         [HttpPost("brands")]
         public async Task<ActionResult<BrandDTO>> CreateBrand([FromForm] string name)
         {

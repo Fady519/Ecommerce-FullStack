@@ -15,21 +15,6 @@ export default function Login() {
 
   const from = location.state?.from?.pathname || "/";
 
-  // Reviewers can try the shop as a customer without signing up. There is no admin shortcut:
-  // the admin account is private, so nobody can change the live catalog or orders.
-  const handleCustomerQuickLogin = async () => {
-    setIsSubmitting(true);
-    try {
-      const user = await login("customer@demo.store", "Demo@Store2026");
-      toast.success(`Welcome, ${user.displayName}!`);
-      navigate(from, { replace: true });
-    } catch (err) {
-      toast.error(err.message || "Failed to auto-login as Customer.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const onSubmit = async (data) => {
     setIsSubmitting(true);
     try {
@@ -57,8 +42,8 @@ export default function Login() {
   return (
     <div className="auth_container">
       <div className="auth_card">
-        <h2>Welcome Back!</h2>
-        <p>Please enter your credentials to login to your store account.</p>
+        <h1>Welcome back</h1>
+        <p>Sign in to check out, see your orders and keep your wishlist.</p>
 
         <form onSubmit={handleSubmit(onSubmit)}>
           <div className="input_group">
@@ -92,28 +77,12 @@ export default function Login() {
           </div>
 
           <button type="submit" className="main_btn" disabled={isSubmitting}>
-            {isSubmitting ? "Signing in..." : "Login"}
+            {isSubmitting ? "Signing in…" : "Sign in"}
           </button>
         </form>
 
-        <div className="quick_login_divider">
-          <span>OR TRY THE DEMO</span>
-        </div>
-
-        <div className="quick_login_actions">
-          <button 
-            type="button" 
-            className="quick_customer_btn" 
-            onClick={handleCustomerQuickLogin}
-            disabled={isSubmitting}
-            title="Log in directly as Customer"
-          >
-            👤 Continue as demo customer
-          </button>
-        </div>
-
         <div className="auth_footer">
-          <p>Don't have an account? <Link to="/register">Create Account</Link></p>
+          <p>New to Velora? <Link to="/register" state={location.state}>Create an account</Link></p>
         </div>
       </div>
     </div>

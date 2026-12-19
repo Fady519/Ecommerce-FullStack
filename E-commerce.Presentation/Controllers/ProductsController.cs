@@ -48,7 +48,7 @@ namespace E_commerce.Presentation.Controllers
         [HttpGet("types")]
         public async Task<ActionResult<IEnumerable<TypeDTO>>> GetAllTypes()
         {
-            var Types = await _productService.GetAllTypesAsync();
+            var Types = await _productService.GetAllTypesAsync(inUseOnly: true);
             return Ok(Types);
         }
 
@@ -56,9 +56,13 @@ namespace E_commerce.Presentation.Controllers
         [HttpGet("brands")]
         public async Task<ActionResult<IEnumerable<BrandDTO>>> GetAllBrands()
         {
-            var Brands = await _productService.GetAllBrandsAsync();
+            var Brands = await _productService.GetAllBrandsAsync(inUseOnly: true);
             return Ok(Brands);
         }
+
+        /// <summary>Real catalog numbers for the storefront (products, categories and brands on sale).</summary>
+        [HttpGet("stats")]
+        public async Task<ActionResult<CatalogStatsDTO>> GetStats() => Ok(await _productService.GetCatalogStatsAsync());
 
     }
 }

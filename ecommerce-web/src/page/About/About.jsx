@@ -1,115 +1,85 @@
-import React, { useEffect, useState } from "react";
-import "./about.css";
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { HiArrowRight } from 'react-icons/hi2';
 import PageTransition from '../../components/PageTransition';
 import { api } from '../../services/api';
+import { asList, formatPrice, STORE } from '../../lib/store';
+import './AboutPage.css';
 
-function About() {
-  const [stats, setStats] = useState({
-    products: '–',
-    categories: '–',
-    brands: '–',
-    loading: true
-  });
+const STEPS = [
+  { title: 'Pick what you like', text: 'Browse by category or brand, or search by name. Every product shows its real stock, so you know what is available.' },
+  { title: 'Check out in a minute', text: 'Enter your address, choose how fast you want it and pay by card or cash on delivery.' },
+  { title: 'Follow your order', text: 'My orders shows every step, from placed to delivered.' },
+];
+
+export default function About() {
+  const [stats, setStats] = useState(null);
+  const [delivery, setDelivery] = useState([]);
 
   useEffect(() => {
-    const loadDynamicStats = async () => {
-      try {
-        const [prodRes, typesRes, brandsRes] = await Promise.all([
-          api.products.getAll({ pageSize: 1 }),
-          api.products.getTypes(),
-          api.products.getBrands()
-        ]);
-
-        const typesCount = Array.isArray(typesRes) ? typesRes.length : (typesRes?.data?.length ?? 0);
-        const brandsCount = Array.isArray(brandsRes) ? brandsRes.length : (brandsRes?.data?.length ?? 0);
-
-        setStats({
-          products: prodRes?.count ?? 0,
-          categories: typesCount,
-          brands: brandsCount,
-          loading: false
-        });
-      } catch (err) {
-        console.error("Error loading stats:", err);
-      }
-    };
-
-    loadDynamicStats();
-    window.addEventListener('catalog-updated', loadDynamicStats);
-    return () => window.removeEventListener('catalog-updated', loadDynamicStats);
+    api.products.getStats().then(setStats).catch(() => {});
+    api.orders.getDeliveryMethods().then((d) => setDelivery(asList(d))).catch(() => {});
   }, []);
 
   return (
     <PageTransition>
-      <div className="about-page">
+      <div className="container about">
+        <header className="about_head">
+          <span className="eyebrow">About {STORE.name}</span>
+          <h1 className="display">A small store with a careful edit.</h1>
+          <p>
+            {STORE.name} brings together the things people use every day: phones and laptops, fragrance and skincare,
+            shoes, bags and watches, and pieces for the home. We keep the range focused, show honest stock levels and
+            make paying and delivery simple, wherever you are in Egypt.
+          </p>
+        </header>
 
-        <div className="about-hero">
-          <div className="container">
-            <h1>About LuxeStore</h1>
-            <p>
-              A demo shop built with an ASP.NET Core Web API and React.
-            </p>
+        <dl className="about_stats">
+          <div><dd>{stats ? stats.products : '–'}</dd><dt>products in the store</dt></div>
+          <div><dd>{stats ? stats.categories : '–'}</dd><dt>categories</dt></div>
+          <div><dd>{stats ? stats.brands : '–'}</dd><dt>brands</dt></div>
+          <div><dd>{delivery.length || '–'}</dd><dt>delivery options</dt></div>
+        </dl>
+
+        <section className="about_steps">
+          <h2>How ordering works</h2>
+          <ol>
+            {STEPS.map((s, i) => (
+              <li key={s.title}>
+                <span className="about_num">{i + 1}</span>
+                <h3>{s.title}</h3>
+                <p>{s.text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {delivery.length > 0 && (
+          <section className="about_delivery">
+            <h2>Delivery</h2>
+            <table>
+              <thead><tr><th>Option</th><th>Takes</th><th>Cost</th></tr></thead>
+              <tbody>
+                {delivery.map((d) => (
+                  <tr key={d.id}>
+                    <td><strong>{d.shortName}</strong><small>{d.description}</small></td>
+                    <td>{d.deliveryTime}</td>
+                    <td>{Number(d.price) === 0 ? 'Free' : formatPrice(d.price)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+
+        <div className="about_cta card">
+          <div>
+            <h2>Ready to look around?</h2>
+            <p>Start with the newest arrivals or jump into a category.</p>
           </div>
+          <Link to="/category/all?sort=Newest" className="btn">Shop new arrivals <HiArrowRight /></Link>
         </div>
-
-        <div className="about-content container">
-
-          <div className="about-text">
-            <h2>Our Story & Mission</h2>
-            <p>
-              LuxeStore is a portfolio project that shows a complete online shop end to end: an ASP.NET Core 10 Web API with SQL Server behind it, and a React 19 storefront and admin console in front. Prices and stock are always checked on the server, and every order keeps its own copy of the item prices and shipping address.
-            </p>
-          </div>
-
-          <div className="about-features">
-
-            <div className="feature">
-              <h3>Fast Delivery</h3>
-              <p>Reliable tracked delivery with transparent shipping methods.</p>
-            </div>
-
-            <div className="feature">
-              <h3>Secure Payment</h3>
-              <p>Card payment through Stripe (test mode) or Cash on Delivery.</p>
-            </div>
-
-            <div className="feature">
-              <h3>Verified Quality</h3>
-              <p>100% authentic curated lifestyle essentials and apparel.</p>
-            </div>
-
-          </div>
-
-          <div className="about-stats">
-
-            <div className="stat">
-              <h3>{stats.products}</h3>
-              <p>Products</p>
-            </div>
-
-            <div className="stat">
-              <h3>{stats.categories}</h3>
-              <p>Categories</p>
-            </div>
-
-            <div className="stat">
-              <h3>{stats.brands}</h3>
-              <p>Brands</p>
-            </div>
-
-            <div className="stat">
-              <h3>2</h3>
-              <p>Payment Options</p>
-            </div>
-
-          </div>
-
-        </div>
-
       </div>
     </PageTransition>
   );
 }
-
-export default About;
-

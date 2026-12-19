@@ -25,11 +25,13 @@ namespace E_commerce.Services
             // A logged-in shopper owns the basket they fill (a guest basket stays without owner).
             entity.UserId = userId;
 
-            // Every product must really exist (a foreign key would refuse it anyway, but with an ugly 500 error).
+            // Every product must really exist and be on sale (a foreign key would refuse it anyway, but with an ugly 500 error).
             var products = unitOfWork.GetRepository<Product, int>();
             foreach (var item in entity.Items)
             {
-                _ = await products.GetById(item.ProductId) ?? throw new ProductNotFoundException(item.ProductId);
+                var product = await products.GetById(item.ProductId);
+                // A hidden product is "not found" for shoppers, exactly like on the product page.
+                if (product is null || !product.IsActive) throw new ProductNotFoundException(item.ProductId);
             }
 
             if (entity.DeliveryMethodId is int deliveryMethodId)

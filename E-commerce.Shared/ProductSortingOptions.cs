@@ -13,6 +13,7 @@ namespace E_commerce.Shared
         NameDesc = 2,
         PriceAsc = 3,
         PriceDesc = 4,
+        Newest = 5,
 
 
     }

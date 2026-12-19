@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0ea5e9,50:3b82f6,100:6366f1&height=220&section=header&text=LuxeStore%20E-Commerce&fontSize=48&fontColor=ffffff&fontAlignY=38&desc=Full-Stack%20E-Commerce%20%7C%20ASP.NET%20Core%20Web%20API%20%2B%20React%2019&descSize=16&descAlignY=58&descColor=e0f2fe" width="100%"/>
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:1c1b19,100:b4532d&height=220&section=header&text=Velora%20Store&fontSize=48&fontColor=ffffff&fontAlignY=38&desc=Full-Stack%20E-Commerce%20%7C%20ASP.NET%20Core%20Web%20API%20%2B%20React%2019&descSize=16&descAlignY=58&descColor=f6e6dd" width="100%"/>
 
 </div>
 
@@ -17,11 +17,12 @@
 
 <div align="center">
 
-## 🛍️ A full-stack E-Commerce platform — not just CRUD.
+## 🛍️ Velora — a full-stack online store, built like a real one.
 **Onion Architecture · ASP.NET Core 10 Web API · React 19 · SQL Server · Output Caching · Stripe (test mode) + Cash on Delivery · Role-Based Access Control · Admin Console**
 
-Built and hardened like a production shop: every endpoint is private unless it is listed as public, stock can't be oversold,<br/>
-uploads are validated by their real content, and the API is rate limited, health-checked and sends strict security headers.
+About 150 real products in 12 categories, prices in EGP, guest cart, infinite-scroll catalog and a light/dark design system.<br/>
+Every endpoint is private unless it is listed as public, stock can't be oversold, uploads are validated by their real content,<br/>
+and the API is rate limited, health-checked and sends strict security headers.
 
 </div>
 
@@ -32,20 +33,24 @@ uploads are validated by their real content, and the API is rate limited, health
 <div align="center">
 
 > 🔗 **Storefront:** [ecommerce-full-stack-nine.vercel.app](https://ecommerce-full-stack-nine.vercel.app)  
-> 🧪 **Try it:** on the login page choose **Continue as demo customer**, or sign up with any email.
+> 🧪 **Try it:** browse and fill the cart as a guest, then sign in with the [demo customer](#-demo-access) or create an account.
 
 </div>
 
 ### 1. Modern Storefront & Dynamic Catalog
-![LuxeStore Home](docs/screenshots/01_home.png)
+![Velora Home](docs/screenshots/01_home.png)
 
 ### 2. Multi-Filter Catalog, Live Search & Sorting
-![LuxeStore Catalog](docs/screenshots/02_catalog.png)
+![Velora Catalog](docs/screenshots/02_catalog.png)
 
-### 3. Admin Console: Sales, Orders & Stock
+### 3. Product page & dark mode
+![Product details](docs/screenshots/05_product_details.png)
+![Dark mode](docs/screenshots/06_dark_mode.png)
+
+### 4. Admin Console: Sales, Orders & Stock
 ![Admin Dashboard](docs/screenshots/03_admin_dashboard.png)
 
-### 4. Swagger / OpenAPI docs (local development)
+### 5. Swagger / OpenAPI docs (local development)
 ![Swagger API](docs/screenshots/04_swagger_api.png)
 
 ---
@@ -57,12 +62,13 @@ uploads are validated by their real content, and the API is rate limited, health
 | 🏗️ **Onion Architecture** | Separation of concerns across Domain, Persistence, Services, Services Abstraction and Presentation layers |
 | 🔐 **Role-Based Access Control (RBAC)** | ASP.NET Core Identity with JWT Bearer tokens and role-based policies for `Admin` and `Customer`; every endpoint needs a login unless it is explicitly public (fallback policy, checked by a test) |
 | 🗄️ **SQL Server Baskets & Output Caching** | Baskets stored in SQL Server (Baskets + BasketItems) with server-side pricing and owner-only access; catalog responses cached with ASP.NET Core Output Caching (5 min, tag-evicted on admin changes) |
+| 🛍️ **Real catalog & real numbers** | About 150 products in 12 categories and 66 brands, seeded once on startup (idempotent upgrade of an existing database), with photos served by the API. Every number on the site (products, categories, brands, delivery prices, stock) comes from the database (`GET /api/products/stats`) |
 | 📊 **Admin Dashboard** | Total sales and order count (non-cancelled orders), top 5 best sellers, low-stock alerts (stock ≤ 10) and order status management |
-| 🏷️ **Filterable Catalog** | Paginated catalog (max 10 per page) with category and brand filters, name/price sorting and name search |
-| 🛒 **Isolated User Basket & Wishlist** | Owner-only baskets on the server (other users get 404) and per-account cart/favorites storage in the browser |
+| 🏷️ **Catalog** | Server-side paging (up to 48 per page) with infinite scroll, category and brand filters, newest/price/name sorting and search by product or brand name; hidden products never reach the shop, a basket or an order, while the admin still sees and can re-publish them |
+| 🛒 **Cart & Wishlist** | Guests can fill a cart and a wishlist; signing in moves them into the account. Quantities are capped by the real stock; cart prices are re-checked against the catalog. Signed-in baskets live on the server (owner-only, other users get 404) |
 | 💳 **Payments** | Cash on Delivery, or card via a server-side **Stripe** test-mode PaymentIntent with a signature-verified webhook (client-side card confirmation is not implemented yet) |
 | 📦 **Orders & Address Management** | Atomic stock reservation (two customers can't buy the last piece), order status rules (e.g. Delivered can't go back to Pending; cancelling returns the stock), delivery methods, shipping address snapshot and order history |
-| 🌓 **Dark / Light Theme** | Persisted theme preference (dark by default) |
+| 🌓 **Design system** | One set of colour tokens for light and dark mode (follows the device on the first visit, then remembers the choice), prices in Egyptian pounds everywhere, responsive down to small phones |
 | 🛡️ **Security hardening** | Uploads checked by their real bytes (JPEG/PNG/WebP/GIF only, 2 MB, random names, client file name ignored), safe picture URLs, strict security headers and CSP, per-user/IP rate limits (global, login, checkout), Swagger off in production, no secrets in the repository |
 | 🩺 **Operations** | `GET /health` checks the API and the database; Problem Details (RFC 9457) for every error |
 | 🎭 **Automated Tests** | xUnit integration tests against a real SQL Server (endpoint access, uploads, overselling, order status rules, CORS…), Vitest component tests and Playwright end-to-end scenarios |
@@ -107,9 +113,9 @@ The backend follows **Onion Architecture** with the Repository, Unit of Work and
 |---|---|
 | **Administrator** | Full access to **Admin Console** (`/admin`): Add/edit/delete products with image upload, add/delete brands & categories, update order status, view sales totals, top sellers & low-stock alerts |
 | **Customer** | Full shopping experience: Add to cart, manage wishlist, check out with Cash on Delivery (card checkout creates a Stripe test-mode PaymentIntent), and track personal orders (`/orders`) |
-| **Visitor / Guest** | Browse catalog, filter categories, search products, read journal, toggle light/dark theme (Prompted to login for cart & checkout) |
+| **Visitor / Guest** | Browse and search the catalog, fill a cart and a wishlist, switch light/dark mode; signs in only to check out |
 
-> 🧪 **Demo:** visitors can shop as the demo customer from the login page. The admin account is private, so nobody can change the live catalog or orders; the admin console is shown in the screenshots above.
+> 🧪 **Demo:** sign in with the [demo customer](#-demo-access) to try checkout and order tracking. The admin account is private, so nobody can change the live catalog or orders; the admin console is shown in the screenshots above.
 
 ---
 
@@ -192,6 +198,8 @@ Ecommerce-FullStack/
 └── docs/                            # Screenshots
 ```
 
+> 📦 **Catalog data:** product names, descriptions and photos come from [DummyJSON](https://github.com/Ovi/DummyJSON) (MIT licence); prices are converted to EGP. Ratings and reviews from that dataset are deliberately not shown.
+>
 > 🕰️ **Version history:** the first version of the project is kept on the [`v1`](https://github.com/Fady519/Ecommerce-FullStack/tree/v1) branch and tag. `main` is the hardened version.
 
 ---
@@ -262,7 +270,7 @@ cd ecommerce-web
 # Run Vitest unit & component tests
 npm run test
 
-# Run Playwright E2E scenarios (browse & search, login + add to cart, admin dashboard tabs) — needs the API and the Vite dev server running.
+# Run Playwright E2E scenarios (browse, search & infinite scroll; guest cart kept after sign-in; admin console) — needs the API and the Vite dev server running.
 # The admin scenario runs only when E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD are set.
 npm run test:e2e
 
@@ -278,7 +286,7 @@ npm run test:all
 [![GitHub](https://img.shields.io/badge/GitHub-Fady519-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Fady519)
 [![Portfolio](https://img.shields.io/badge/Portfolio-Live%20Now-6366F1?style=for-the-badge)](https://fady519.github.io/Portfolio-Fady/)
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0ea5e9,50:3b82f6,100:6366f1&height=100&section=footer" width="100%"/>
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:1c1b19,100:b4532d&height=100&section=footer" width="100%"/>
 
 **⭐ If this project impressed you, drop a star on GitHub — it means a lot!**
 

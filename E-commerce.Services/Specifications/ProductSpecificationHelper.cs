@@ -12,11 +12,15 @@ namespace E_commerce.Services.Specifications
     internal static class ProductSpecificationHelper
     {
 
-        public static Expression<Func<Product , bool>> GetProductCriteria(ProductQueryParams queryParams)
+        /// <param name="includeInactive">true only for the admin console; shoppers never see hidden products.</param>
+        public static Expression<Func<Product , bool>> GetProductCriteria(ProductQueryParams queryParams, bool includeInactive = false)
         {
-            return P => (!queryParams.BrandId.HasValue || P.BrandId == queryParams.BrandId.Value)
+            var search = queryParams.Search?.Trim();
+            // No ToLower(): the database collation already ignores case, and ToLower() would stop SQL Server using the index.
+            return P => (includeInactive || P.IsActive)
+            && (!queryParams.BrandId.HasValue || P.BrandId == queryParams.BrandId.Value)
             && (!queryParams.TypeId.HasValue || P.TypeId == queryParams.TypeId.Value)
-            && (string.IsNullOrEmpty(queryParams.Search) || P.Name.ToLower().Contains(queryParams.Search.ToLower()));
+            && (string.IsNullOrEmpty(search) || P.Name.Contains(search) || P.ProductBrand.Name.Contains(search));
         }
 
     }

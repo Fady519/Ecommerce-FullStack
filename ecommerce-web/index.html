@@ -4,8 +4,16 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="LuxeStore - Modern full-stack e-commerce experience with ASP.NET Core and React." />
-    <title>LuxeStore | Premium E-Commerce</title>
+    <meta name="description" content="Velora: phones, laptops, fragrance, fashion and home essentials, delivered across Egypt. Pay by card or cash on delivery." />
+    <meta name="theme-color" content="#f6f4f0" />
+    <script>
+      // Apply the saved theme before the first paint so the page never flashes the wrong colours.
+      try {
+        var t = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    </script>
+    <title>Velora | Everyday things, chosen well</title>
   </head>
   <body>
     <div id="root"></div>

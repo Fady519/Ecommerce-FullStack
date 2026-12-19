@@ -41,7 +41,7 @@ namespace E_commerce.IntegrationTests
         /// </summary>
         private static readonly HashSet<string> PublicEndpoints =
         [
-            "GET api/Products", "GET api/Products/{id}", "GET api/Products/types", "GET api/Products/brands",
+            "GET api/Products", "GET api/Products/{id}", "GET api/Products/types", "GET api/Products/brands", "GET api/Products/stats",
             "POST api/Authentication/Login", "POST api/Authentication/Register", "GET api/Authentication/emailExists",
             "GET api/Basket", "GET api/Basket/{id}", "POST api/Basket", "DELETE api/Basket/{id}",
             "GET api/Order/DeliveryMethods",

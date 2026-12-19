@@ -1,102 +1,85 @@
-import React, { useEffect, useState, useRef } from 'react';
-import { FaSearch } from "react-icons/fa";
+import { useEffect, useRef, useState } from 'react';
+import { HiOutlineMagnifyingGlass } from 'react-icons/hi2';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../../services/api';
+import { formatPrice, onImageError, productImage } from '../../lib/store';
 
-function SearchBox() {
-    const navigate = useNavigate();
-    const location = useLocation();
+export default function SearchBox() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [term, setTerm] = useState('');
+  const [suggestions, setSuggestions] = useState([]);
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef(null);
 
-    const [searchTerm, setSearchTerm] = useState("");
-    const [suggestions, setSuggestions] = useState([]);
-    const [showSuggestions, setShowSuggestions] = useState(false);
-    const boxRef = useRef(null);
+  // Keep the box in sync with the search page, empty it elsewhere.
+  useEffect(() => {
+    const query = new URLSearchParams(location.search).get('query') || '';
+    setTerm(location.pathname.startsWith('/search') ? query : '');
+    setOpen(false);
+  }, [location]);
 
-    useEffect(() => {
-        const queryParam = new URLSearchParams(location.search).get("query") || "";
-        if (location.pathname.startsWith("/search")) {
-            setSearchTerm(queryParam);
-        } else {
-            setSearchTerm("");
-        }
-    }, [location]);
+  useEffect(() => {
+    const close = (e) => { if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
 
-    // Close on click outside
-    useEffect(() => {
-        const handleClickOutside = (e) => {
-            if (boxRef.current && !boxRef.current.contains(e.target)) {
-                setShowSuggestions(false);
-            }
-        };
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, []);
+  // Live suggestions, debounced so typing doesn't fire a request per key.
+  useEffect(() => {
+    const q = term.trim();
+    if (q.length < 2) { setSuggestions([]); return; }
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      try {
+        const res = await api.products.getAll({ search: q, pageSize: 6 });
+        if (!cancelled) { setSuggestions(res.data || []); setOpen(true); }
+      } catch {
+        if (!cancelled) setSuggestions([]);
+      }
+    }, 250);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [term]);
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        if (searchTerm.trim()) {
-            navigate(`/search?query=${encodeURIComponent(searchTerm.trim())}`);
-        }
-        setShowSuggestions(false);
-    };
+  const submit = (e) => {
+    e.preventDefault();
+    const q = term.trim();
+    if (q) navigate(`/search?query=${encodeURIComponent(q)}`);
+    setOpen(false);
+  };
 
-    // Fetch live suggestions from real backend API
-    useEffect(() => {
-        if (!searchTerm.trim()) {
-            setSuggestions([]);
-            return;
-        }
+  return (
+    <div className="search" ref={boxRef}>
+      <form onSubmit={submit} role="search">
+        <HiOutlineMagnifyingGlass className="search_icon" aria-hidden="true" />
+        <input
+          type="search"
+          name="search"
+          aria-label="Search products"
+          placeholder="Search phones, perfumes, sneakers…"
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          onFocus={() => suggestions.length > 0 && setOpen(true)}
+          autoComplete="off"
+        />
+      </form>
 
-        const debounce = setTimeout(async () => {
-            try {
-                const res = await api.products.getAll({ search: searchTerm.trim(), pageSize: 6 });
-                setSuggestions(res.data || []);
-                setShowSuggestions(true);
-            } catch {
-                setSuggestions([]);
-            }
-        }, 250);
-
-        return () => clearTimeout(debounce);
-    }, [searchTerm]);
-
-    return (
-        <div className='searchBox_container' ref={boxRef}>
-            <form onSubmit={handleSubmit} className='search_box'>
-                <input
-                    type="text"
-                    name='search'
-                    id='search'
-                    placeholder='Search for products, brands, or styles...'
-                    value={searchTerm}  
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    onFocus={() => { if (suggestions.length > 0) setShowSuggestions(true); }}
-                    autoComplete='off'
-                />
-                <button type='submit' aria-label="Search"> <FaSearch /> </button>
-            </form>
-
-            {showSuggestions && suggestions.length > 0 && (
-                <ul className='suggestation'>
-                    {suggestions.map((item) => (
-                        <Link 
-                            key={item.id} 
-                            to={`/products/${item.id}`} 
-                            onClick={() => setShowSuggestions(false)}
-                        >
-                            <li>
-                                <img src={item.pictureUrl} alt={item.name} />
-                                <div className="suggestion_info">
-                                    <span className="title">{item.name}</span>
-                                    <span className="meta">{item.productBrand} • ${item.price}</span>
-                                </div>
-                            </li>
-                        </Link>
-                    ))}
-                </ul>
-            )}
-        </div>
-    );
+      {open && suggestions.length > 0 && (
+        <ul className="search_suggestions">
+          {suggestions.map((item) => (
+            <li key={item.id}>
+              <Link to={`/products/${item.id}`} onClick={() => setOpen(false)}>
+                <img src={productImage(item)} alt="" onError={onImageError} />
+                <span className="s_name">{item.name}</span>
+                <span className="s_meta">{item.productBrand} · {formatPrice(item.price)}</span>
+              </Link>
+            </li>
+          ))}
+          <li className="search_all">
+            <button type="button" onClick={submit}>See all results for “{term.trim()}”</button>
+          </li>
+        </ul>
+      )}
+    </div>
+  );
 }
-
-export default SearchBox;

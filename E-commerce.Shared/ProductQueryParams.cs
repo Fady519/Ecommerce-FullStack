@@ -31,8 +31,8 @@ namespace E_commerce.Shared
             }
         }
 
-        private const int DefaultPageSize = 5;
-        private const int MaxPageSize = 10;
+        public const int DefaultPageSize = 12;
+        public const int MaxPageSize = 48;
         private int _pageSize = DefaultPageSize;
 
         public int PageSize

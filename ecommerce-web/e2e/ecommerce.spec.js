@@ -8,91 +8,64 @@ const CUSTOMER_PASSWORD = process.env.E2E_CUSTOMER_PASSWORD || 'Demo@Store2026';
 const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL;
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD;
 
-test.describe('LuxeStore Full-Stack E2E Suite', () => {
+async function signIn(page, email, password) {
+  await page.goto('/login');
+  await page.fill('input[type="email"]', email);
+  await page.fill('input[type="password"]', password);
+  await page.locator('input[type="password"]').press('Enter');
+  await expect(page.getByRole('button', { name: /^Hi,/ })).toBeVisible({ timeout: 10000 });
+}
 
-  // Test 1: Visitor Browsing Experience
-  test('Scenario 1: Visitor browses homepage, searches, and views product details', async ({ page }) => {
-    // 1. Visit homepage
+test.describe('Velora storefront', () => {
+  test('a visitor browses, searches and opens a product', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle(/LuxeStore/i);
+    await expect(page).toHaveTitle(/Velora/);
+    await expect(page.locator('.hero_stats dd').first()).not.toHaveText('–', { timeout: 10000 });
 
-    // 2. Check brand header & navigation
-    await expect(page.locator('.brand_logo')).toBeVisible();
+    const search = page.getByRole('searchbox', { name: 'Search products' });
+    await search.fill('iPhone');
+    await search.press('Enter');
+    await expect(page).toHaveURL(/search\?query=iPhone/);
+    await expect(page.locator('.product_card').first()).toBeVisible({ timeout: 10000 });
 
-    // 3. Search for a product
-    const searchInput = page.locator('input[placeholder*="Search"]');
-    if (await searchInput.isVisible()) {
-      await searchInput.fill('Classic');
-      await searchInput.press('Enter');
-      await page.waitForTimeout(1000);
-    }
+    await page.goto('/category/all');
+    const cards = page.locator('.product_card');
+    await expect(cards.first()).toBeVisible({ timeout: 10000 });
+    await expect(cards).toHaveCount(24);
 
-    // 4. Navigate to category catalog
-    await page.goto('/category');
-    await expect(page.locator('.category_products')).toBeVisible();
+    // More products load as the visitor scrolls.
+    await page.locator('.catalog_more').scrollIntoViewIfNeeded();
+    await expect.poll(() => cards.count(), { timeout: 10000 }).toBeGreaterThan(24);
 
-    // 5. Open a product card
-    const firstProduct = page.locator('.product').first();
-    if (await firstProduct.isVisible()) {
-      await firstProduct.click();
-      await page.waitForTimeout(1000);
-      await expect(page).toHaveURL(/products/);
-    }
+    await cards.first().locator('.pc_link').click();
+    await expect(page).toHaveURL(/\/products\/\d+/);
+    await expect(page.locator('.pd_price')).toContainText('EGP');
   });
 
-  // Test 2: Customer Purchase Journey
-  test('Scenario 2: Customer logs in, adds item to cart, and views cart/checkout', async ({ page }) => {
-    // 1. Login with the demo customer
-    await page.goto('/login');
-    await page.fill('input[type="email"]', CUSTOMER_EMAIL);
-    await page.fill('input[type="password"]', CUSTOMER_PASSWORD);
-    await page.locator('input[type="password"]').press('Enter');
-
-    // Wait for login to complete (user box visible in navbar)
-    await expect(page.locator('.user_logged_box')).toBeVisible({ timeout: 10000 });
-
-    // 2. Add product to cart
-    await page.goto('/category');
-    await page.waitForSelector('.category_products', { timeout: 8000 });
-    const addToCartBtn = page.locator('.action_icon_btn').first();
-    if (await addToCartBtn.isVisible()) {
-      await addToCartBtn.click();
-      await page.waitForTimeout(1000);
-    }
-
-    // 3. Open cart
+  test('a guest fills the cart, signs in and the cart is kept', async ({ page }) => {
+    await page.goto('/category/all');
+    await page.locator('.pc_add:not([disabled])').first().click();
     await page.goto('/cart');
-    await expect(page.locator('.checkout')).toBeVisible({ timeout: 8000 });
+    await expect(page.locator('.cart_line')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Sign in to check out' })).toBeVisible();
+
+    await signIn(page, CUSTOMER_EMAIL, CUSTOMER_PASSWORD);
+    await page.goto('/cart');
+    await expect(page.locator('.cart_line').first()).toBeVisible();
+    await page.getByRole('button', { name: /Go to checkout/ }).click();
+    await expect(page).toHaveURL(/checkout/);
+    await expect(page.getByRole('button', { name: /Place order/ })).toBeVisible();
   });
 
-  // Test 3: Administrator Portal
-  test('Scenario 3: Administrator logs in and navigates Admin Portal', async ({ page }) => {
-    // 1. Login as Admin (credentials come from the environment, never from the repository)
+  test('the administrator opens the admin console', async ({ page }) => {
     test.skip(!ADMIN_EMAIL || !ADMIN_PASSWORD, 'Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD to run the admin scenario.');
-    await page.goto('/login');
-    await page.fill('input[type="email"]', ADMIN_EMAIL);
-    await page.fill('input[type="password"]', ADMIN_PASSWORD);
-    await page.locator('input[type="password"]').press('Enter');
+    await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
 
-    // Wait for login to complete and Admin pill to appear
-    await expect(page.locator('.user_logged_box')).toBeVisible({ timeout: 10000 });
-
-    // 2. Navigate to Admin Dashboard
     await page.goto('/admin');
     await expect(page.locator('.admin_dashboard_page')).toBeVisible({ timeout: 10000 });
-
-    // 3. Switch tabs (Products, Catalog, Orders)
-    const productsTab = page.locator('button:has-text("Products Catalog")');
-    if (await productsTab.isVisible()) {
-      await productsTab.click();
-      await expect(page).toHaveURL(/tab=products/);
-    }
-
-    const catalogTab = page.locator('button:has-text("Categories & Brands")');
-    if (await catalogTab.isVisible()) {
-      await catalogTab.click();
-      await expect(page).toHaveURL(/tab=catalog/);
-    }
+    await page.locator('button:has-text("Products Catalog")').click();
+    await expect(page).toHaveURL(/tab=products/);
+    await page.locator('button:has-text("Categories & Brands")').click();
+    await expect(page).toHaveURL(/tab=catalog/);
   });
-
 });

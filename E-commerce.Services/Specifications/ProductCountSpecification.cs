@@ -11,8 +11,8 @@ namespace E_commerce.Services.Specifications
 {
     internal class ProductCountSpecification : BaseSpecifications<Product, int>
     {
-        public ProductCountSpecification(ProductQueryParams queryParams)
-            : base(ProductSpecificationHelper.GetProductCriteria(queryParams))
+        public ProductCountSpecification(ProductQueryParams queryParams, bool includeInactive = false)
+            : base(ProductSpecificationHelper.GetProductCriteria(queryParams, includeInactive))
         {
 
 
