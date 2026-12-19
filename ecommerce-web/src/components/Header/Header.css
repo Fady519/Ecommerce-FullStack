@@ -1,3 +1,5 @@
+.header_main { position: relative; z-index: 3; }   /* its menus open over the category bar */
+
 .site_header {
     position: fixed;
     inset: 0 0 auto 0;
@@ -128,6 +130,7 @@
 .account { position: relative; }
 .account_menu {
     position: absolute;
+    z-index: 30;   /* above the category bar, which comes later in the page */
     right: 0;
     top: calc(100% + 8px);
     width: 240px;
