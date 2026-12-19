@@ -8,6 +8,9 @@ import { api } from '../../services/api';
 import { asList, onImageError, productImage, STORE } from '../../lib/store';
 import './HomePage.css';
 
+// Categories whose photos make the best first impression (any others follow, biggest first).
+const HERO_CATEGORIES = ['Smartphones', 'Beauty & Fragrance', 'Watches & Jewelry', 'Shoes', 'Laptops & Tablets'];
+
 const fmt = (n) => (n == null ? '–' : n.toLocaleString('en-US'));
 
 export default function Home() {
@@ -54,8 +57,9 @@ export default function Home() {
   }, []);
 
   // Pictures for the hero: the newest product of three different categories.
+  const rank = (c) => { const i = HERO_CATEGORIES.indexOf(c.name); return i === -1 ? 99 : i; };
   const heroPicks = categories.filter((c) => c.products[0])
-    .sort((a, b) => b.count - a.count).slice(0, 3).map((c) => c.products[0]);
+    .sort((a, b) => rank(a) - rank(b) || b.count - a.count).slice(0, 3).map((c) => c.products[0]);
   // The biggest categories get their own shelf.
   const shelves = [...categories].sort((a, b) => b.count - a.count).slice(0, 3);
 
@@ -127,7 +131,7 @@ export default function Home() {
       ) : (
         <>
           <SlideProducts title="Just arrived" subtitle="New in, across every category." data={newArrivals}
-            link="/category/all?sort=Newest" />
+            link="/category/all" />
           {shelves.map((c) => (
             <SlideProducts key={c.id} title={c.name} data={c.products}
               link={`/category/${encodeURIComponent(c.name)}`} linkLabel={`All ${c.count}`} />

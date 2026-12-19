@@ -38,6 +38,7 @@
 }
 .hero_tile.t0 { grid-row: span 2; }
 .hero_tile img {
+    position: absolute; inset: 0;
     width: 100%; height: 100%;
     object-fit: contain;
     padding: 10%;
@@ -73,8 +74,8 @@
     transition: border-color .2s, transform .25s var(--ease), box-shadow .25s;
 }
 .cat_tile:hover { border-color: var(--border-strong); transform: translateY(-2px); box-shadow: var(--shadow); }
-.cat_img { aspect-ratio: 4 / 3; background: var(--img-bg); }
-.cat_img img { width: 100%; height: 100%; object-fit: contain; padding: 10%; mix-blend-mode: multiply; }
+.cat_img { position: relative; aspect-ratio: 4 / 3; background: var(--img-bg); }
+.cat_img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 10%; mix-blend-mode: multiply; }
 .cat_text { padding: 12px 14px 14px; display: flex; flex-direction: column; }
 .cat_text strong { font-size: 15px; font-weight: 600; }
 .cat_text small { font-size: 13px; color: var(--muted); }

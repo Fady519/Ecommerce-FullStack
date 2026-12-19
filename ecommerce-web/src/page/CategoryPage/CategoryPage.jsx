@@ -10,8 +10,7 @@ import './CategoryPage.css';
 
 const PAGE_SIZE = 24;
 const SORTS = [
-  { value: '', label: 'Featured' },
-  { value: 'Newest', label: 'Newest first' },
+  { value: '', label: 'Newest first' },
   { value: 'PriceAsc', label: 'Price: low to high' },
   { value: 'PriceDesc', label: 'Price: high to low' },
   { value: 'NameAsc', label: 'Name: A to Z' },
@@ -54,7 +53,7 @@ export default function CategoryPage() {
   const unknownRoute = ready && routeName !== 'all' && !routeType && !routeBrand;
 
   const fetchPage = useCallback((pageIndex) => api.products.getAll({
-    pageIndex, pageSize: PAGE_SIZE, typeId: typeId || undefined, brandId: brandId || undefined, sort: sort || undefined,
+    pageIndex, pageSize: PAGE_SIZE, typeId: typeId || undefined, brandId: brandId || undefined, sort: sort || 'Newest',
   }), [typeId, brandId, sort]);
 
   // First page whenever the filters change.

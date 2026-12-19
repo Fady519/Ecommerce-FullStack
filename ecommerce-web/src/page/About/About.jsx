@@ -77,7 +77,7 @@ export default function About() {
             <h2>Ready to look around?</h2>
             <p>Start with the newest arrivals or jump into a category.</p>
           </div>
-          <Link to="/category/all?sort=Newest" className="btn">Shop new arrivals <HiArrowRight /></Link>
+          <Link to="/category/all" className="btn">Shop new arrivals <HiArrowRight /></Link>
         </div>
       </div>
     </PageTransition>

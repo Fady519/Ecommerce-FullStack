@@ -11,13 +11,14 @@
 
 .pd_media {
     position: sticky;
+    isolation: isolate;
     top: calc(var(--header-h) + 20px);
     aspect-ratio: 1 / 1;
     border-radius: var(--radius-lg);
     background: var(--img-bg);
     overflow: hidden;
 }
-.pd_media img { width: 100%; height: 100%; object-fit: contain; padding: 8%; mix-blend-mode: multiply; }
+.pd_media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 8%; mix-blend-mode: multiply; }
 
 .pd_info { padding-top: 8px; }
 .pd_brand { font-size: 13px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
@@ -62,5 +63,5 @@
 
 @media (max-width: 900px) {
     .pd_grid { grid-template-columns: 1fr; gap: 28px; }
-    .pd_media { position: static; }
+    .pd_media { position: relative; top: auto; }
 }
