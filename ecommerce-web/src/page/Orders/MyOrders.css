@@ -50,6 +50,8 @@
 .order_foot { display: flex; gap: 24px; flex-wrap: wrap; padding: 14px 24px; border-top: 1px solid var(--border); font-size: 13.5px; color: var(--muted); }
 .order_foot span { display: inline-flex; align-items: center; gap: 6px; }
 .order_foot svg { font-size: 17px; }
+.order_pay { margin-left: auto; }
+.order_pay + .order_cancel { margin-left: 0; }
 .order_cancel { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--danger); text-decoration: underline; text-underline-offset: 3px; }
 .order_cancel:disabled { opacity: .6; }
 

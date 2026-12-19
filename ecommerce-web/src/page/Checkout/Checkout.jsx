@@ -36,6 +36,7 @@ export default function Checkout() {
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [placed, setPlaced] = useState(null);
+  const [cardReady, setCardReady] = useState(false);
 
   useEffect(() => {
     api.orders.getDeliveryMethods()
@@ -46,6 +47,9 @@ export default function Checkout() {
         if (standard) setDeliveryId(standard.id);
       })
       .catch(() => toast.error('Could not load the delivery options. Please refresh the page.'));
+
+    // Card payments need Stripe's publishable key on the server.
+    api.payment.getConfig().then((c) => setCardReady(Boolean(c?.publishableKey))).catch(() => setCardReady(false));
 
     // Pre-fill with the address saved from the last order (404 = none saved yet).
     api.account.getAddress()
@@ -146,8 +150,12 @@ export default function Checkout() {
       });
       // Remember the address for next time (not important enough to bother the customer if it fails).
       api.account.saveAddress(addressDTO).catch(() => {});
-      setPlaced({ order, paymentMethod });
       await clearCart();
+      if (paymentMethod === 'Card') {
+        navigate(`/pay/${order.id}`, { replace: true });   // the order is reserved; now pay it
+        return;
+      }
+      setPlaced({ order, paymentMethod });
       window.scrollTo(0, 0);
     } catch (err) {
       toast.error(err?.message || 'We could not place your order. Please try again.');
@@ -273,16 +281,19 @@ export default function Checkout() {
                   <HiOutlineBanknotes className="co_opt_icon" />
                   <span className="co_opt_main"><strong>Cash on delivery</strong><small>Pay the courier when your order arrives</small></span>
                 </label>
-                <label className={`co_option ${paymentMethod === 'Card' ? 'on' : ''}`}>
-                  <input type="radio" name="payment" checked={paymentMethod === 'Card'} onChange={() => setPaymentMethod('Card')} />
+                <label className={`co_option ${paymentMethod === 'Card' ? 'on' : ''} ${cardReady ? '' : 'off'}`}>
+                  <input type="radio" name="payment" checked={paymentMethod === 'Card'} onChange={() => setPaymentMethod('Card')} disabled={!cardReady} />
                   <HiOutlineCreditCard className="co_opt_icon" />
-                  <span className="co_opt_main"><strong>Credit or debit card</strong><small>Processed by Stripe</small></span>
+                  <span className="co_opt_main">
+                    <strong>Credit or debit card</strong>
+                    <small>{cardReady ? 'Pay securely on the next step (Stripe)' : 'Not available right now'}</small>
+                  </span>
                 </label>
               </div>
               {paymentMethod === 'Card' && (
                 <p className="co_note">
                   <HiOutlineInformationCircle />
-                  Card payments run in Stripe test mode: a payment is created for your order total, but no card is charged.
+                  You'll enter your card on the next step. Payments run in Stripe test mode, so no real money moves.
                 </p>
               )}
             </section>
@@ -328,7 +339,7 @@ export default function Checkout() {
             </dl>
             <div className="cs_total"><span>Total</span><strong>{formatPrice(total)}</strong></div>
             <button type="submit" className="btn btn-block co_submit" disabled={submitting}>
-              <HiOutlineLockClosed /> {submitting ? 'Placing your order…' : `Place order · ${formatPrice(total)}`}
+              <HiOutlineLockClosed /> {submitting ? 'Placing your order…' : paymentMethod === 'Card' ? `Continue to payment · ${formatPrice(total)}` : `Place order · ${formatPrice(total)}`}
             </button>
             <Link to="/cart" className="cs_continue">Back to cart</Link>
           </aside>

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.RateLimiting;
 using E_commerce.ServicesAbstraction;
 using E_commerce.Shared.DTOs.BasketDTOs;
+using E_commerce.Shared.DTOs.OrderDTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System;
@@ -28,6 +29,24 @@ namespace E_commerce.Presentation.Controllers
             var Basket = await paymentService.CreateOrUpdatePaymentIntentAsync(BasketId, RequiredUserId, couponCode);
             return Ok(Basket);
         }
+
+        /// <summary>The publishable key for Stripe's card form (public by design) and whether payments are in test mode.</summary>
+        [AllowAnonymous]
+        [HttpGet("config")]
+        public ActionResult<PaymentConfigDTO> GetConfig() => Ok(paymentService.GetConfig());
+
+        /// <summary>Client secret to pay one of my unpaid card orders.</summary>
+        [Authorize]
+        [HttpGet("orders/{orderId:guid}")]
+        [EnableRateLimiting(AuthPolicies.CheckoutRateLimit)]
+        public async Task<ActionResult<OrderPaymentDTO>> GetOrderPayment(Guid orderId) =>
+            HandleResult(await paymentService.GetOrderPaymentAsync(orderId, RequiredUserId));
+
+        /// <summary>After Stripe's form says "paid": the server asks Stripe itself before marking the order paid.</summary>
+        [Authorize]
+        [HttpPost("orders/{orderId:guid}/confirm")]
+        public async Task<ActionResult<OrderToReturnDTO>> ConfirmOrderPayment(Guid orderId) =>
+            HandleResult(await paymentService.ConfirmOrderPaymentAsync(orderId, RequiredUserId));
 
         /// <summary>Called by Stripe, not by a user: trusted only through the Stripe-Signature check.</summary>
         [AllowAnonymous]

@@ -36,6 +36,7 @@
 }
 .co_option:hover { border-color: var(--border-strong); }
 .co_option.on { border-color: var(--text); background: var(--surface-2); }
+.co_option.off { opacity: .55; cursor: not-allowed; }
 .co_option input { accent-color: var(--text); width: 18px; height: 18px; flex: none; }
 .co_opt_icon { font-size: 22px; flex: none; color: var(--muted); }
 .co_opt_main { display: flex; flex-direction: column; flex: 1; }

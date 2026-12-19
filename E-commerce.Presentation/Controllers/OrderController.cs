@@ -15,10 +15,12 @@ namespace E_commerce.Presentation.Controllers
     public class OrderController : ApiBaseController
     {
         private readonly IOrderService _orderService;
+        private readonly IPaymentService _paymentService;
 
-        public OrderController(IOrderService orderService)
+        public OrderController(IOrderService orderService, IPaymentService paymentService)
         {
             _orderService = orderService;
+            _paymentService = paymentService;
         }
 
         [Authorize]
@@ -53,6 +55,9 @@ namespace E_commerce.Presentation.Controllers
         [HttpPost("{Id:guid}/cancel")]
         public async Task<ActionResult<OrderToReturnDTO>> CancelOrder(Guid Id)
         {
+            // A card order: first see whether it was paid meanwhile (then it can't be cancelled here),
+            // otherwise cancel the payment so it can't go through after the order is cancelled.
+            await _paymentService.PrepareCancelAsync(Id, GetUserIdFromToken());
             var result = await _orderService.CancelMyOrderAsync(Id, GetUserIdFromToken());
             return HandleResult(result);
         }

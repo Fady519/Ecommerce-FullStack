@@ -25,6 +25,7 @@ const Contact = lazy(() => import("./page/Contact/Contact"));
 const Login = lazy(() => import("./components/Login/Login"));
 const Register = lazy(() => import("./components/Register/Register"));
 const Checkout = lazy(() => import("./page/Checkout/Checkout"));
+const PayOrder = lazy(() => import("./page/Pay/PayOrder"));
 const MyOrders = lazy(() => import("./page/Orders/MyOrders"));
 const AdminDashboard = lazy(() => import("./page/Admin/AdminDashboard"));
 const NotFound = lazy(() => import("./page/NotFound/NotFound"));
@@ -72,6 +73,7 @@ function App() {
             {/* Authenticated member routes */}
             <Route path="/checkout" element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
             <Route path="/orders" element={<ProtectedRoute><MyOrders /></ProtectedRoute>} />
+            <Route path="/pay/:orderId" element={<ProtectedRoute><PayOrder /></ProtectedRoute>} />
 
             {/* Admin portal */}
             <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />

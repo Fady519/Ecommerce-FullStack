@@ -76,25 +76,34 @@ namespace E_commerce.Persistence.Data.DataSeed
                 logger.LogInformation("Admin account created: {Email}", admin.Email);
             }
 
-            else if (admin.SyncPassword && !string.IsNullOrWhiteSpace(admin.Password)
-                && !await userManager.CheckPasswordAsync(user, admin.Password))
+            else if (admin.SyncPassword && !string.IsNullOrWhiteSpace(admin.Password))
             {
-                // Check the new password first, so the account is never left without one.
-                foreach (var validator in userManager.PasswordValidators)
+                var matches = await userManager.CheckPasswordAsync(user, admin.Password);
+                var wasLocked = await userManager.IsLockedOutAsync(user);
+                logger.LogInformation("Admin account {Email}: password matches the configuration = {Matches}, locked out = {Locked}",
+                    admin.Email, matches, wasLocked);
+
+                if (!matches)
                 {
-                    var valid = await validator.ValidateAsync(userManager, user, admin.Password);
-                    if (!valid.Succeeded)
+                    // Check the new password first, so the account is never left without one.
+                    foreach (var validator in userManager.PasswordValidators)
                     {
-                        logger.LogError("AdminUser:Password doesn't meet the password rules; the admin password was not changed.");
-                        return;
+                        var valid = await validator.ValidateAsync(userManager, user, admin.Password);
+                        if (!valid.Succeeded)
+                        {
+                            logger.LogError("AdminUser:Password doesn't meet the password rules; the admin password was not changed.");
+                            return;
+                        }
                     }
+                    // Remove + add (no reset token needed, the app has no token providers).
+                    await userManager.RemovePasswordAsync(user);
+                    await userManager.AddPasswordAsync(user, admin.Password);
+                    logger.LogInformation("Admin password updated from configuration for {Email}", admin.Email);
                 }
-                // Remove + add (no reset token needed, the app has no token providers).
-                await userManager.RemovePasswordAsync(user);
-                await userManager.AddPasswordAsync(user, admin.Password);
+
+                // Too many wrong tries lock an account for 10 minutes; the owner gets back in straight away.
                 await userManager.SetLockoutEndDateAsync(user, null);
                 await userManager.ResetAccessFailedCountAsync(user);
-                logger.LogInformation("Admin password updated from configuration for {Email}", admin.Email);
             }
 
             if (!await userManager.IsInRoleAsync(user, AppRoles.Admin))

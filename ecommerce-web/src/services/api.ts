@@ -180,6 +180,11 @@ export const api = {
       request<CustomerBasketDto>(`/Payment/${basketId}${couponCode ? `?couponCode=${encodeURIComponent(couponCode)}` : ''}`, {
         method: 'POST',
       }),
+    getConfig: () => request<{ publishableKey: string | null; testMode: boolean }>('/Payment/config'),
+    getOrderPayment: (orderId: string) =>
+      request<{ orderId: string; clientSecret: string | null; amount: number; status: string }>(`/Payment/orders/${orderId}`),
+    /** The API asks Stripe how the payment went and updates the order. */
+    confirm: (orderId: string) => request<OrderToReturnDto>(`/Payment/orders/${orderId}/confirm`, { method: 'POST' }),
   },
 
   // Admin Dashboard & Management

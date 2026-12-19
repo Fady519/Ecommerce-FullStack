@@ -4,7 +4,10 @@ using E_commerce.Domain.Entities.BasketModule;
 using E_commerce.Domain.Entities.OrderModule;
 using E_commerce.Services.Exceptions;
 using E_commerce.ServicesAbstraction;
+using E_commerce.Shared.CommonResult;
 using E_commerce.Shared.DTOs.BasketDTOs;
+using E_commerce.Shared.DTOs.OrderDTOs;
+using E_commerce.Services.Specifications;
 using Microsoft.Extensions.Configuration;
 using Stripe;
 using System;
@@ -129,15 +132,105 @@ namespace E_commerce.Services
         private async Task UpdateOrderStatusFromPaymentAsync(string paymentIntentId, bool isSuccess)
         {
             var orderRepo = unitOfWork.GetRepository<Order, Guid>();
-            var spec = new E_commerce.Services.Specifications.OrderWithPaymentIntentSpecifications(paymentIntentId);
+            var spec = new OrderWithPaymentIntentSpecifications(paymentIntentId);
             var order = await orderRepo.GetById(spec);
 
-            if (order != null)
+            // Only an unpaid order changes: a late or repeated event must not undo "Shipped" or "Cancelled".
+            if (order is not null && order.Status is OrderStatus.Pending or OrderStatus.PaymentFailed)
             {
                 order.Status = isSuccess ? OrderStatus.PaymentReceived : OrderStatus.PaymentFailed;
                 orderRepo.Update(order);
                 await unitOfWork.SaveChangesAsync();
             }
+        }
+
+        public PaymentConfigDTO GetConfig()
+        {
+            var key = configuration["Stripe:PublishableKey"];
+            return new PaymentConfigDTO(string.IsNullOrWhiteSpace(key) ? null : key, key?.StartsWith("pk_test_") ?? true);
+        }
+
+        /// <summary>Stripe's smallest unit: 120.50 EGP → 12050.</summary>
+        private static long ToMinorUnits(decimal amount) => (long)Math.Round(amount * 100, MidpointRounding.AwayFromZero);
+
+        /// <summary>The customer's own card order, loaded with what the total needs.</summary>
+        private async Task<Result<Order>> FindCardOrderAsync(Guid orderId, string userId)
+        {
+            var order = await unitOfWork.GetRepository<Order, Guid>().GetById(new OrderSpecifications(orderId, userId));
+            if (order is null) return Errors.NotFound("Order Not Found");
+            if (order.PaymentMethod != Domain.Entities.OrderModule.PaymentMethod.Card || string.IsNullOrEmpty(order.PaymentIntentId))
+                return Errors.Validation("Payment.NotCard", "This order is paid on delivery.");
+            return order;
+        }
+
+        public async Task<Result<OrderPaymentDTO>> GetOrderPaymentAsync(Guid orderId, string userId)
+        {
+            var found = await FindCardOrderAsync(orderId, userId);
+            if (found.IsFailure) return found.Errors.ToList();
+            var order = found.Value;
+            if (order.Status is not (OrderStatus.Pending or OrderStatus.PaymentFailed))
+                return new OrderPaymentDTO(order.ID, null, order.GetTotal(), order.Status == OrderStatus.Cancelled ? "cancelled" : "succeeded");
+
+            StripeConfiguration.ApiKey = configuration["Stripe:SecretKey"];
+            var intents = new PaymentIntentService();
+            var intent = await intents.GetAsync(order.PaymentIntentId);
+            if (intent.Status == "succeeded")
+            {
+                await MarkPaidAsync(order, intent);
+                return new OrderPaymentDTO(order.ID, null, order.GetTotal(), "succeeded");
+            }
+
+            // The intent must charge exactly what the order says (prices and the coupon come from the server).
+            var expected = ToMinorUnits(order.GetTotal());
+            if (intent.Amount != expected)
+                intent = await intents.UpdateAsync(intent.Id, new PaymentIntentUpdateOptions { Amount = expected });
+
+            return new OrderPaymentDTO(order.ID, intent.ClientSecret, order.GetTotal(), "requires_payment");
+        }
+
+        public async Task<Result<OrderToReturnDTO>> ConfirmOrderPaymentAsync(Guid orderId, string userId)
+        {
+            var found = await FindCardOrderAsync(orderId, userId);
+            if (found.IsFailure) return found.Errors.ToList();
+            var order = found.Value;
+            if (order.Status is OrderStatus.Pending or OrderStatus.PaymentFailed)
+            {
+                StripeConfiguration.ApiKey = configuration["Stripe:SecretKey"];
+                var intent = await new PaymentIntentService().GetAsync(order.PaymentIntentId);
+                if (intent.Status == "succeeded")
+                    await MarkPaidAsync(order, intent);
+                else if (intent.Status == "requires_payment_method" && intent.LastPaymentError is not null)
+                {
+                    order.Status = OrderStatus.PaymentFailed;
+                    unitOfWork.GetRepository<Order, Guid>().Update(order);
+                    await unitOfWork.SaveChangesAsync();
+                }
+            }
+            return order.ToDto(pictures);
+        }
+
+        public async Task PrepareCancelAsync(Guid orderId, string userId)
+        {
+            var found = await FindCardOrderAsync(orderId, userId);
+            if (found.IsFailure || found.Value.Status is not (OrderStatus.Pending or OrderStatus.PaymentFailed)) return;
+            var order = found.Value;
+
+            StripeConfiguration.ApiKey = configuration["Stripe:SecretKey"];
+            var intents = new PaymentIntentService();
+            var intent = await intents.GetAsync(order.PaymentIntentId);
+            if (intent.Status == "succeeded")
+                await MarkPaidAsync(order, intent);   // already paid: the cancel will be refused
+            else if (intent.Status is not ("canceled" or "processing"))
+                await intents.CancelAsync(intent.Id);  // so it can't be paid after the order is cancelled
+        }
+
+        private async Task MarkPaidAsync(Order order, PaymentIntent intent)
+        {
+            // Paid in full for this order? (The amount was set by the server, this is a last check.)
+            if (intent.AmountReceived < ToMinorUnits(order.GetTotal())) return;
+            order.Status = OrderStatus.PaymentReceived;
+            unitOfWork.GetRepository<Order, Guid>().Update(order);
+            await unitOfWork.SaveChangesAsync();
         }
     }
 }

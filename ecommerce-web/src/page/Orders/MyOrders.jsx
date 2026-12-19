@@ -72,7 +72,9 @@ export default function MyOrders() {
 
         <div className="orders">
           {orders.map((order) => {
-            const s = STATUS[order.orderStatus] || { label: order.orderStatus, tone: 'neutral', step: 1 };
+            const s = order.paymentMethod === 'Card' && order.orderStatus === 'Pending'
+              ? { label: 'Awaiting payment', tone: 'warning', step: 1 }
+              : STATUS[order.orderStatus] || { label: order.orderStatus, tone: 'neutral', step: 1 };
             return (
               <article key={order.id} className="order card">
                 <header className="order_head">
@@ -105,6 +107,11 @@ export default function MyOrders() {
                   {order.address && <span><HiOutlineMapPin /> {order.address.street}, {order.address.city}</span>}
                   {order.address?.phone && <span><HiOutlinePhone /> {order.address.phone}</span>}
                   {order.discount > 0 && <span><HiOutlineTag /> {order.couponCode}: −{formatPrice(order.discount)}</span>}
+                  {order.paymentMethod === 'Card' && ['Pending', 'PaymentFailed'].includes(order.orderStatus) && (
+                    <Link to={`/pay/${order.id}`} className="btn btn-sm order_pay">
+                      {order.orderStatus === 'PaymentFailed' ? 'Try paying again' : 'Complete payment'}
+                    </Link>
+                  )}
                   {['Pending', 'PaymentFailed'].includes(order.orderStatus) && (
                     <button type="button" className="order_cancel" onClick={() => cancel(order)} disabled={cancelling === order.id}>
                       {cancelling === order.id ? 'Cancelling…' : 'Cancel order'}

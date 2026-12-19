@@ -46,7 +46,7 @@ namespace E_commerce.IntegrationTests
             "GET api/Basket", "GET api/Basket/{id}", "POST api/Basket", "DELETE api/Basket/{id}",
             "GET api/Order/DeliveryMethods",
             "GET api/products/{productId:int}/reviews",
-            "POST api/Payment/webhook",
+            "POST api/Payment/webhook", "GET api/Payment/config",
             "GET /health",
         ];
 

@@ -168,6 +168,32 @@ namespace E_commerce.IntegrationTests
             }
         }
 
+        [Fact]
+        public async Task CardPayment_ConfigIsPublic_AndCashOrdersHaveNothingToPay()
+        {
+            var config = await factory.CreateClient().GetAsync("/api/payment/config");
+            Assert.Equal(System.Net.HttpStatusCode.OK, config.StatusCode);
+
+            var productId = await NewProductAsync(price: 50, stock: 5);
+            var buyer = await NewBuyerAsync(productId, quantity: 1);
+            try
+            {
+                await using var scope = factory.Services.CreateAsyncScope();
+                var orders = scope.ServiceProvider.GetRequiredService<IOrderService>();
+                var payments = scope.ServiceProvider.GetRequiredService<IPaymentService>();
+                var deliveryId = await scope.ServiceProvider.GetRequiredService<StoreDbContext>().DeliveryMethods.Select(d => d.ID).FirstAsync();
+                var order = (await orders.CreateOrderAsync(Order(buyer.BasketId, deliveryId), buyer.UserId, buyer.Email)).Value;
+
+                Assert.Equal("Payment.NotCard", (await payments.GetOrderPaymentAsync(order.Id, buyer.UserId)).Errors[0].Code);
+                // Someone else's order looks like a missing one.
+                Assert.Equal("Order Not Found", (await payments.GetOrderPaymentAsync(order.Id, "someone-else")).Errors[0].Code);
+            }
+            finally
+            {
+                await CleanUpAsync([buyer], productId);
+            }
+        }
+
         private static OrderDTO Order(string basketId, int deliveryId, string? coupon = null) =>
             new(basketId, deliveryId, new AddressDTO("Test", "User", "Cairo", "Egypt", "1 Test St", Phone), "CashOnDelivery", coupon);
 
