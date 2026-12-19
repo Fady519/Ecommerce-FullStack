@@ -16,6 +16,12 @@ namespace E_commerce.Persistence.Data.DataSeed
 
         /// <summary>A secret: user-secrets locally, environment variable (AdminUser__Password) on the server.</summary>
         public string? Password { get; set; }
+
+        /// <summary>
+        /// When true, an existing admin account is brought back to Password on start (and unlocked), so the owner can
+        /// always get back in by changing the setting and restarting. Off by default.
+        /// </summary>
+        public bool SyncPassword { get; set; }
     }
 
     /// <summary>
@@ -68,6 +74,27 @@ namespace E_commerce.Persistence.Data.DataSeed
                         + string.Join(" ", created.Errors.Select(E => E.Description)));
 
                 logger.LogInformation("Admin account created: {Email}", admin.Email);
+            }
+
+            else if (admin.SyncPassword && !string.IsNullOrWhiteSpace(admin.Password)
+                && !await userManager.CheckPasswordAsync(user, admin.Password))
+            {
+                // Check the new password first, so the account is never left without one.
+                foreach (var validator in userManager.PasswordValidators)
+                {
+                    var valid = await validator.ValidateAsync(userManager, user, admin.Password);
+                    if (!valid.Succeeded)
+                    {
+                        logger.LogError("AdminUser:Password doesn't meet the password rules; the admin password was not changed.");
+                        return;
+                    }
+                }
+                // Remove + add (no reset token needed, the app has no token providers).
+                await userManager.RemovePasswordAsync(user);
+                await userManager.AddPasswordAsync(user, admin.Password);
+                await userManager.SetLockoutEndDateAsync(user, null);
+                await userManager.ResetAccessFailedCountAsync(user);
+                logger.LogInformation("Admin password updated from configuration for {Email}", admin.Email);
             }
 
             if (!await userManager.IsInRoleAsync(user, AppRoles.Admin))
