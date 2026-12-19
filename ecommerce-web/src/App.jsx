@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Toaster } from "react-hot-toast";
 import Header from "./components/Header/Header";
 import Footer from "./components/Footer/Footer";
+import BackToTop from "./components/BackToTop";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import ScrollToTop from "./components/ScrollToTop";
 import { AnimatePresence } from "framer-motion";
@@ -84,6 +85,7 @@ function App() {
       </main>
 
       <Footer />
+      <BackToTop />
     </>
   );
 }

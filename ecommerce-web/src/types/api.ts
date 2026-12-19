@@ -13,6 +13,8 @@ export interface ProductDto {
   stock: number;
   isActive: boolean;
   createdAt: string;
+  ratingAverage: number;
+  ratingCount: number;
 }
 
 export interface BrandDto {
@@ -45,6 +47,7 @@ export interface AddressDto {
   street: string;
   city: string;
   country: string;
+  phone?: string;
 }
 
 export interface BasketItemDto {
@@ -99,6 +102,8 @@ export interface OrderToReturnDto {
   orderStatus?: string;
   status?: string;
   paymentMethod?: string;
+  couponCode?: string | null;
+  discount?: number;
 }
 
 export interface DashboardStatisticsDto {
@@ -114,4 +119,52 @@ export interface CatalogStatsDto {
   products: number;
   categories: number;
   brands: number;
+}
+
+export interface ReviewDto {
+  id: number;
+  authorName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+  isMine: boolean;
+}
+
+export interface ProductReviewsDto {
+  average: number;
+  count: number;
+  items: ReviewDto[];
+  canReview: boolean;
+  myReview: ReviewDto | null;
+}
+
+export interface CouponPreviewDto {
+  code: string;
+  description: string;
+  subtotal: number;
+  discount: number;
+}
+
+export interface CouponDto {
+  id: number;
+  code: string;
+  description: string;
+  percentOff: number | null;
+  amountOff: number | null;
+  minSubtotal: number;
+  expiresAt: string | null;
+  maxUses: number | null;
+  uses: number;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface CreateCouponDto {
+  code: string;
+  description?: string;
+  percentOff?: number | null;
+  amountOff?: number | null;
+  minSubtotal: number;
+  expiresAt?: string | null;
+  maxUses?: number | null;
 }

@@ -13,10 +13,11 @@ namespace E_commerce.Services.Mapping
             City = dto.City,
             Street = dto.Street,
             Country = dto.Country,
+            Phone = AddressDTO.NormalizePhone(dto.Phone),
         };
 
         public static AddressDTO ToDto(this OrderAddress address) =>
-            new(address.FirstName, address.LastName, address.City, address.Country, address.Street);
+            new(address.FirstName, address.LastName, address.City, address.Country, address.Street, address.Phone);
 
         public static DeliveryMethodDTO ToDto(this DeliveryMethod method) => new()
         {
@@ -40,6 +41,10 @@ namespace E_commerce.Services.Mapping
             order.Status.ToString(),
             order.OrderDate,
             order.SubTotal,
-            order.GetTotal());
+            order.GetTotal(),
+            order.PaymentMethod.ToString(),
+            order.DeliveryMethod.Price,
+            order.CouponCode,
+            order.Discount);
     }
 }

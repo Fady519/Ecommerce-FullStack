@@ -45,6 +45,7 @@ namespace E_commerce.IntegrationTests
             "POST api/Authentication/Login", "POST api/Authentication/Register", "GET api/Authentication/emailExists",
             "GET api/Basket", "GET api/Basket/{id}", "POST api/Basket", "DELETE api/Basket/{id}",
             "GET api/Order/DeliveryMethods",
+            "GET api/products/{productId:int}/reviews",
             "POST api/Payment/webhook",
             "GET /health",
         ];
@@ -210,7 +211,7 @@ namespace E_commerce.IntegrationTests
                     var orders = scope.ServiceProvider.GetRequiredService<IOrderService>();
                     var deliveryId = await scope.ServiceProvider.GetRequiredService<StoreDbContext>().DeliveryMethods.Select(d => d.ID).FirstAsync();
                     return await orders.CreateOrderAsync(
-                        new OrderDTO(b.BasketId, deliveryId, new AddressDTO("Test", "User", "Cairo", "Egypt", "1 Test St"), "CashOnDelivery"),
+                        new OrderDTO(b.BasketId, deliveryId, new AddressDTO("Test", "User", "Cairo", "Egypt", "1 Test St", "01012345678"), "CashOnDelivery"),
                         b.UserId, b.Email);
                 }));
 
@@ -243,7 +244,7 @@ namespace E_commerce.IntegrationTests
                 var deliveryId = await db.DeliveryMethods.Select(d => d.ID).FirstAsync();
 
                 var created = await orders.CreateOrderAsync(
-                    new OrderDTO(buyer.BasketId, deliveryId, new AddressDTO("Test", "User", "Cairo", "Egypt", "1 Test St"), "CashOnDelivery"),
+                    new OrderDTO(buyer.BasketId, deliveryId, new AddressDTO("Test", "User", "Cairo", "Egypt", "1 Test St", "01012345678"), "CashOnDelivery"),
                     buyer.UserId, buyer.Email);
                 Assert.True(created.IsSuccess);
                 var orderId = created.Value.Id;

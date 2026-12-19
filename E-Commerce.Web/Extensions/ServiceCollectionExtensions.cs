@@ -60,6 +60,8 @@ namespace E_Commerce.Web.Extensions
             services.AddScoped<IPaymentService, PaymentService>();
             services.AddScoped<IImageService, ImageService>();
             services.AddScoped<IDashboardService, DashboardService>();
+            services.AddScoped<IReviewService, ReviewService>();
+            services.AddScoped<ICouponService, CouponService>();
 
             return services;
         }

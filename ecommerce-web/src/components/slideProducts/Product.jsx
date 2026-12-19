@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom';
 import { HiOutlineHeart, HiHeart, HiOutlineShoppingBag, HiCheck } from 'react-icons/hi2';
 import { formatPrice, onImageError, productImage, stockLabel } from '../../lib/store';
 import { useShopActions } from '../../lib/useShopActions';
+import { Stars } from '../Reviews/Stars';
+import '../Reviews/Reviews.css';
 import './Product.css';
 
 /** Product card used in every grid and shelf. */
@@ -25,6 +27,9 @@ function Product({ item }) {
         <div className="pc_body">
           {brand && <span className="pc_brand">{brand}</span>}
           <h3 className="pc_name" title={name}>{name}</h3>
+          {item.ratingCount > 0 && (
+            <span className="pc_rating"><Stars value={item.ratingAverage} size={12} /> <small>({item.ratingCount})</small></span>
+          )}
           <span className="pc_price">{formatPrice(item.price)}</span>
         </div>
       </Link>

@@ -19,6 +19,9 @@ namespace E_commerce.Domain.Entities.OrderModule
 
         public string Country { get; set; } = default!;
 
+        /// <summary>Egyptian mobile number for the courier. Null on orders placed before it was asked for.</summary>
+        public string? Phone { get; set; }
+
 
     }
 }

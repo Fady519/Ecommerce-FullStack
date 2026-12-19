@@ -31,7 +31,7 @@ namespace E_commerce.Services
             this.pictures = pictures;
         }
 
-        public async Task<BasketDTO> CreateOrUpdatePaymentIntentAsync(string BasketId, string userId)
+        public async Task<BasketDTO> CreateOrUpdatePaymentIntentAsync(string BasketId, string userId, string? couponCode = null)
         {
 
             // 1 ) Configure Stripe => Download Package "Stripe.Net"
@@ -56,7 +56,15 @@ namespace E_commerce.Services
             var DeliveryMethod = await unitOfWork.GetRepository<DeliveryMethod, int>().GetById(deliveryMethodId)
                 ?? throw new DeliveryMethodNotFoundException(deliveryMethodId);
 
-            var total = Basket.Items.Sum(item => item.Quantity * item.Product.Price) + DeliveryMethod.Price;
+            var subtotal = Basket.Items.Sum(item => item.Quantity * item.Product.Price);
+            decimal discount = 0;
+            if (!string.IsNullOrWhiteSpace(couponCode))
+            {
+                var coupon = await CouponService.FindUsableAsync(unitOfWork, couponCode, subtotal);
+                if (coupon.IsFailure) throw new InvalidCouponException(coupon.Errors[0].Description);
+                discount = coupon.Value.DiscountFor(subtotal);
+            }
+            var total = subtotal - discount + DeliveryMethod.Price;
 
             // Stripe wants the smallest unit (piastres): 120.50 EGP → 12050.
             // The old code cast to long BEFORE multiplying, so 120.50 became 12000 (the .50 was lost).

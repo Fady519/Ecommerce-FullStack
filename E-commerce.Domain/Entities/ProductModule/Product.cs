@@ -27,6 +27,11 @@ namespace E_commerce.Domain.Entities.ProductModule
         /// <summary>How many pieces are left. Orders reduce it; it can never go below zero (database check).</summary>
         public int Stock { get; set; }
 
+        /// <summary>Average of the customers' reviews (0 when there is none). Kept up to date when a review changes.</summary>
+        public decimal RatingAverage { get; set; }
+
+        public int RatingCount { get; set; }
+
         
         #region Relationships
 

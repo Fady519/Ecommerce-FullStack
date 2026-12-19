@@ -1,0 +1,40 @@
+.stars { position: relative; display: inline-flex; line-height: 1; vertical-align: middle; }
+.stars_bg, .stars_fg { display: inline-flex; gap: 1px; }
+.stars_bg { color: var(--surface-3); }
+.stars_fg { position: absolute; inset: 0; overflow: hidden; color: #e0a43a; white-space: nowrap; }
+
+.star_input { display: flex; gap: 4px; margin-bottom: 10px; }
+.star_input button { font-size: 30px; color: var(--surface-3); line-height: 1; transition: transform .15s, color .15s; }
+.star_input button.on { color: #e0a43a; }
+.star_input button:hover { transform: scale(1.1); }
+
+.reviews_layout { display: grid; grid-template-columns: 300px 1fr; gap: 28px; align-items: start; }
+.reviews_summary { padding: 24px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; position: sticky; top: calc(var(--header-h) + 20px); }
+.rs_avg { font-family: var(--font-display); font-size: 48px; line-height: 1; }
+.rs_none { font-size: 18px; }
+.reviews_summary .btn { margin-top: 10px; }
+.rs_hint { font-size: 13px; margin-top: 6px; }
+.rs_hint a { color: var(--text); font-weight: 600; text-decoration: underline; }
+
+.reviews_list { display: flex; flex-direction: column; }
+.rl_empty { padding: 20px 0; }
+.review { padding: 20px 0; border-bottom: 1px solid var(--border); }
+.review:first-of-type { padding-top: 0; }
+.review header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.review header strong { font-size: 14px; }
+.review time { font-size: 12.5px; color: var(--muted); margin-left: auto; }
+.review p { font-size: 15px; line-height: 1.65; color: var(--text); white-space: pre-line; }
+.review_actions { display: flex; gap: 14px; margin-top: 8px; }
+.review_actions button { font-size: 13px; font-weight: 600; color: var(--muted); }
+.review_actions button:hover { color: var(--text); }
+
+.review_form { padding: 20px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 6px; }
+.review_form label { font-size: 13px; font-weight: 600; }
+.review_form small { color: var(--muted); font-weight: 400; }
+.review_form textarea { resize: vertical; }
+.rf_actions { display: flex; gap: 10px; margin-top: 10px; }
+
+@media (max-width: 800px) {
+    .reviews_layout { grid-template-columns: 1fr; }
+    .reviews_summary { position: static; }
+}

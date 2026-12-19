@@ -26,7 +26,13 @@ namespace E_commerce.Domain.Entities.OrderModule
 
         public decimal SubTotal { get; set; }
 
-        public decimal GetTotal() => SubTotal + DeliveryMethod.Price;
+        /// <summary>Coupon used for this order, as the customer typed it (upper case). Null when none.</summary>
+        public string? CouponCode { get; set; }
+
+        /// <summary>Money taken off the items by the coupon (never more than the subtotal).</summary>
+        public decimal Discount { get; set; }
+
+        public decimal GetTotal() => SubTotal - Discount + DeliveryMethod.Price;
 
         public PaymentMethod PaymentMethod { get; set; } = PaymentMethod.Card;
 

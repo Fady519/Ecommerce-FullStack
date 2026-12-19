@@ -2,7 +2,6 @@
 // Usage: node scripts/screenshots.mjs [siteUrl]
 // Uses Microsoft Edge (installed on Windows) so no browser download is needed; set BROWSER_CHANNEL=chrome to use Chrome.
 // The admin screenshot is taken only when SHOT_ADMIN_EMAIL and SHOT_ADMIN_PASSWORD are set.
-/* global process */
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';

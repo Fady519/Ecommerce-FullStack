@@ -12,12 +12,14 @@ export default function SearchBox() {
   const [open, setOpen] = useState(false);
   const boxRef = useRef(null);
 
-  // Keep the box in sync with the search page, empty it elsewhere.
-  useEffect(() => {
+  // Keep the box in sync with the search page, empty it elsewhere (adjusted while rendering when the URL changes).
+  const [seenLocation, setSeenLocation] = useState(location);
+  if (seenLocation !== location) {
+    setSeenLocation(location);
     const query = new URLSearchParams(location.search).get('query') || '';
     setTerm(location.pathname.startsWith('/search') ? query : '');
     setOpen(false);
-  }, [location]);
+  }
 
   useEffect(() => {
     const close = (e) => { if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false); };
@@ -28,7 +30,7 @@ export default function SearchBox() {
   // Live suggestions, debounced so typing doesn't fire a request per key.
   useEffect(() => {
     const q = term.trim();
-    if (q.length < 2) { setSuggestions([]); return; }
+    if (q.length < 2) return undefined;
     let cancelled = false;
     const t = setTimeout(async () => {
       try {
@@ -59,12 +61,12 @@ export default function SearchBox() {
           placeholder="Search phones, perfumes, sneakers…"
           value={term}
           onChange={(e) => setTerm(e.target.value)}
-          onFocus={() => suggestions.length > 0 && setOpen(true)}
+          onFocus={() => term.trim().length >= 2 && suggestions.length > 0 && setOpen(true)}
           autoComplete="off"
         />
       </form>
 
-      {open && suggestions.length > 0 && (
+      {open && term.trim().length >= 2 && suggestions.length > 0 && (
         <ul className="search_suggestions">
           {suggestions.map((item) => (
             <li key={item.id}>

@@ -1,5 +1,7 @@
 using E_Commerce.Web.Infrastructure;
 using E_Commerce.Web.Extensions;
+using Serilog;
+using Serilog.Events;
 
 namespace E_Commerce.Web
 {
@@ -8,6 +10,19 @@ namespace E_Commerce.Web
         public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
+
+            // Structured logs (Serilog): levels come from the "Serilog" section of appsettings.
+            // On the server they also go to daily files in logs/ (kept 14 days), outside wwwroot so they are never served.
+            builder.Host.UseSerilog((context, services, logger) =>
+            {
+                logger.ReadFrom.Configuration(context.Configuration)
+                    .ReadFrom.Services(services)
+                    .Enrich.FromLogContext()
+                    .WriteTo.Console();
+                if (context.HostingEnvironment.IsProduction())
+                    logger.WriteTo.File(Path.Combine(context.HostingEnvironment.ContentRootPath, "logs", "api-.log"),
+                        rollingInterval: RollingInterval.Day, retainedFileCountLimit: 14, shared: true);
+            });
 
             // No "Server: Kestrel" header: don't advertise the stack.
             builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
@@ -43,6 +58,16 @@ namespace E_Commerce.Web
             #region Configure the HTTP request pipeline
 
             app.UseMiddleware<SecurityHeadersMiddleware>();
+
+            // One line per request: method, path, status and time ("HTTP GET /api/products responded 200 in 12 ms").
+            app.UseSerilogRequestLogging(options =>
+            {
+                options.GetLevel = (http, elapsed, error) =>
+                    error is not null || http.Response.StatusCode >= 500 ? LogEventLevel.Error
+                    : elapsed > 1000 ? LogEventLevel.Warning
+                    : http.Request.Path.StartsWithSegments("/health") ? LogEventLevel.Verbose
+                    : LogEventLevel.Information;
+            });
 
             app.UseExceptionHandler();
             // Empty error responses (unknown route 404, 401, 405...) get a Problem Details body too.

@@ -12,6 +12,15 @@
 .co_fields .wide { grid-column: 1 / -1; }
 .input.bad { border-color: var(--danger); }
 .co_err { color: var(--danger); font-size: 12.5px; }
+.co_help { color: var(--muted); font-size: 12.5px; }
+.co_coupon { padding: 14px 0 4px; display: flex; flex-direction: column; gap: 6px; }
+.co_coupon_form { display: flex; gap: 8px; }
+.co_coupon_form .input { padding: 9px 12px; text-transform: uppercase; }
+.co_coupon_form .input::placeholder { text-transform: none; }
+.co_coupon_on { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--success-soft); color: var(--success); font-size: 13.5px; }
+.co_coupon_on span { flex: 1; color: var(--text); }
+.co_coupon_on button { color: var(--muted); display: grid; place-items: center; font-size: 16px; }
+.co_discount dd { color: var(--success); font-weight: 600; }
 .input[readonly] { background: var(--surface-2); color: var(--muted); }
 
 .co_options { display: flex; flex-direction: column; gap: 10px; }

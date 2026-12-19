@@ -23,7 +23,10 @@ namespace E_commerce.Persistence.Data.Configurations
                 OEntity.Property(X => X.City).HasMaxLength(50);
                 OEntity.Property(X => X.Country).HasMaxLength(50);
                 OEntity.Property(X => X.Street).HasMaxLength(100);
+                OEntity.Property(X => X.Phone).HasMaxLength(20);
             });
+
+            builder.Property(X => X.CouponCode).HasMaxLength(30);
 
             // Restrict: deleting a user or a delivery method must not silently delete order history.
             builder.HasOne(X => X.User)

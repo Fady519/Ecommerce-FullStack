@@ -11,26 +11,34 @@ import { api } from '../../../services/api';
 import { formatPrice, onImageError, productImage, STORE } from '../../../lib/store';
 import { useShopActions } from '../../../lib/useShopActions';
 import { MAX_PER_LINE } from '../../../components/Context/CartContext';
+import ProductReviews from '../../../components/Reviews/ProductReviews';
+import { Stars } from '../../../components/Reviews/Stars';
 import './ProductDetails.css';
 
 function ProductDetails() {
   const { id } = useParams();
-  const [product, setProduct] = useState(null);
-  const [status, setStatus] = useState('loading');   // loading | ready | missing
+  const productId = Number(id);
+  const validId = Number.isInteger(productId) && productId > 0;
+  // What the API returned, and for which id (so a new id shows the loading state straight away).
+  const [loaded, setLoaded] = useState({ id: null, product: null });
   const [related, setRelated] = useState([]);
   const [qty, setQty] = useState(1);
+  const [qtyFor, setQtyFor] = useState(id);
+  if (qtyFor !== id) { setQtyFor(id); setQty(1); }
+
+  const product = loaded.id === id ? loaded.product : null;
+  const status = !validId ? 'missing' : loaded.id !== id ? 'loading' : product ? 'ready' : 'missing';
   const { inCart, isFavorite, soldOut, add, toggleFavorite } = useShopActions(product);
+  const setProduct = (p) => setLoaded({ id, product: p });
 
   useEffect(() => {
+    if (!validId) return undefined;
     let cancelled = false;
-    setStatus('loading');
-    setQty(1);
-    const productId = Number(id);
-    if (!Number.isInteger(productId) || productId <= 0) { setStatus('missing'); return; }
     api.products.getById(productId)
-      .then((p) => { if (!cancelled) { setProduct(p); setStatus('ready'); } })
-      .catch(() => { if (!cancelled) setStatus('missing'); });
+      .then((p) => { if (!cancelled) setLoaded({ id, product: p }); })
+      .catch(() => { if (!cancelled) setLoaded({ id, product: null }); });
     return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   useEffect(() => {
@@ -94,6 +102,12 @@ function ProductDetails() {
           <div className="pd_info">
             <Link to={`/category/${encodeURIComponent(product.productBrand)}`} className="pd_brand">{product.productBrand}</Link>
             <h1 className="pd_name">{product.name}</h1>
+            {product.ratingCount > 0 && (
+              <a href="#reviews" className="pd_rating">
+                <Stars value={product.ratingAverage} size={16} />
+                <span>{Number(product.ratingAverage).toFixed(1)} · {product.ratingCount} {product.ratingCount === 1 ? 'review' : 'reviews'}</span>
+              </a>
+            )}
             <p className="pd_price">{formatPrice(product.price)}</p>
 
             <p className={`pd_stock ${left === 0 ? 'out' : left <= 5 ? 'low' : ''}`}>
@@ -141,6 +155,9 @@ function ProductDetails() {
           </div>
         </div>
       </div>
+
+      <ProductReviews productId={product.id}
+        onChanged={() => api.products.getById(product.id).then(setProduct).catch(() => {})} />
 
       <SlideProducts title="You may also like" subtitle={`More from ${product.productType}`} data={related}
         link={`/category/${encodeURIComponent(product.productType)}`} />

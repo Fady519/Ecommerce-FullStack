@@ -67,10 +67,12 @@ and the API is rate limited, health-checked and sends strict security headers.
 | 🏷️ **Catalog** | Server-side paging (up to 48 per page) with infinite scroll, category and brand filters, newest/price/name sorting and search by product or brand name; hidden products never reach the shop, a basket or an order, while the admin still sees and can re-publish them |
 | 🛒 **Cart & Wishlist** | Guests can fill a cart and a wishlist; signing in moves them into the account. Quantities are capped by the real stock; cart prices are re-checked against the catalog. Signed-in baskets live on the server (owner-only, other users get 404) |
 | 💳 **Payments** | Cash on Delivery, or card via a server-side **Stripe** test-mode PaymentIntent with a signature-verified webhook (client-side card confirmation is not implemented yet) |
-| 📦 **Orders & Address Management** | Atomic stock reservation (two customers can't buy the last piece), order status rules (e.g. Delivered can't go back to Pending; cancelling returns the stock), delivery methods, shipping address snapshot and order history |
+| 📦 **Orders & Address Management** | Atomic stock reservation (two customers can't buy the last piece), order status rules (e.g. Delivered can't go back to Pending; cancelling returns the stock), Egyptian mobile number for the courier, saved address pre-filled at checkout, customers can cancel an order until it is paid or shipped |
+| 🏷️ **Discount codes** | Percentage or fixed-amount coupons with a minimum order, end date and usage limit, managed in the admin console. The discount is computed on the server and each use is counted atomically, so a limited code can't be over-used; a cancelled order gives its use back |
+| ⭐ **Verified reviews** | Only customers whose order with the product was **delivered** can review it (one review each, editable); the catalog shows the real average and count, the admin can remove abusive reviews |
 | 🌓 **Design system** | One set of colour tokens for light and dark mode (follows the device on the first visit, then remembers the choice), prices in Egyptian pounds everywhere, responsive down to small phones |
 | 🛡️ **Security hardening** | Uploads checked by their real bytes (JPEG/PNG/WebP/GIF only, 2 MB, random names, client file name ignored), safe picture URLs, strict security headers and CSP, per-user/IP rate limits (global, login, checkout), Swagger off in production, no secrets in the repository |
-| 🩺 **Operations** | `GET /health` checks the API and the database; Problem Details (RFC 9457) for every error |
+| 🩺 **Operations** | `GET /health` checks the API and the database; Problem Details (RFC 9457) for every error; structured logging with **Serilog** (one line per request, daily log files on the server); a **k6** load-test script for the catalog |
 | 🎭 **Automated Tests** | xUnit integration tests against a real SQL Server (endpoint access, uploads, overselling, order status rules, CORS…), Vitest component tests and Playwright end-to-end scenarios |
 
 ---
@@ -112,7 +114,7 @@ The backend follows **Onion Architecture** with the Repository, Unit of Work and
 | Role | Permissions & Access Scope |
 |---|---|
 | **Administrator** | Full access to **Admin Console** (`/admin`): Add/edit/delete products with image upload, add/delete brands & categories, update order status, view sales totals, top sellers & low-stock alerts |
-| **Customer** | Full shopping experience: Add to cart, manage wishlist, check out with Cash on Delivery (card checkout creates a Stripe test-mode PaymentIntent), and track personal orders (`/orders`) |
+| **Customer** | Full shopping experience: cart and wishlist, discount codes, check out with Cash on Delivery (card checkout creates a Stripe test-mode PaymentIntent), track and cancel their orders (`/orders`), review products they received |
 | **Visitor / Guest** | Browse and search the catalog, fill a cart and a wishlist, switch light/dark mode; signs in only to check out |
 
 > 🧪 **Demo:** sign in with the [demo customer](#-demo-access) to try checkout and order tracking. The admin account is private, so nobody can change the live catalog or orders; the admin console is shown in the screenshots above.
@@ -195,6 +197,7 @@ Ecommerce-FullStack/
 │   │   └── test/                    # Unit and component tests (Vitest)
 │   └── e2e/                         # Playwright automated End-to-End user journeys
 │
+├── load-tests/                      # k6 load test of the public catalog
 └── docs/                            # Screenshots
 ```
 
@@ -276,6 +279,14 @@ npm run test:e2e
 
 # Run all test suites combined
 npm run test:all
+```
+
+### Load test (k6)
+
+`load-tests/catalog.js` simulates 50 shoppers browsing at once (home, categories with infinite scroll, search, product pages and reviews) and fails if more than 1% of requests error or the 95th percentile is above 500 ms. Run it against a local API with the per-IP rate limit raised (the script explains how), because from one machine the live API's limit of 300 requests per minute per IP would be measured instead:
+
+```bash
+k6 run load-tests/catalog.js
 ```
 
 ---

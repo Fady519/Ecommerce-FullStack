@@ -45,6 +45,7 @@
     overflow: hidden;
     min-height: 2.7em;
 }
+.pc_rating { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
 .pc_price { font-weight: 700; font-size: 16px; margin-top: 4px; color: var(--text); }
 
 .pc_fav {

@@ -23,9 +23,9 @@ namespace E_commerce.Presentation.Controllers
         [Authorize]
         [HttpPost("{basketId}")]
         [EnableRateLimiting(AuthPolicies.CheckoutRateLimit)]
-        public async Task<ActionResult<BasketDTO>> CreateOrUpdatePaymentIntent(string BasketId)
+        public async Task<ActionResult<BasketDTO>> CreateOrUpdatePaymentIntent(string BasketId, [FromQuery] string? couponCode = null)
         {
-            var Basket = await paymentService.CreateOrUpdatePaymentIntentAsync(BasketId, RequiredUserId);
+            var Basket = await paymentService.CreateOrUpdatePaymentIntentAsync(BasketId, RequiredUserId, couponCode);
             return Ok(Basket);
         }
 

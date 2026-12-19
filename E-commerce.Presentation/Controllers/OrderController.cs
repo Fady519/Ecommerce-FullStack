@@ -48,6 +48,15 @@ namespace E_commerce.Presentation.Controllers
 
 
         
+        /// <summary>The customer cancels their own order (only while it is not paid or shipped).</summary>
+        [Authorize]
+        [HttpPost("{Id:guid}/cancel")]
+        public async Task<ActionResult<OrderToReturnDTO>> CancelOrder(Guid Id)
+        {
+            var result = await _orderService.CancelMyOrderAsync(Id, GetUserIdFromToken());
+            return HandleResult(result);
+        }
+
         [AllowAnonymous]
         [HttpGet("DeliveryMethods")]
         public async Task<ActionResult<IEnumerable<DeliveryMethodDTO>>> GetDeliverMethods()

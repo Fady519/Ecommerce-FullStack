@@ -26,5 +26,7 @@ namespace E_commerce.ServicesAbstraction
         Task<Result<IEnumerable<OrderToReturnDTO>>> GetAllOrdersForAdminAsync();
 
         Task<Result<OrderToReturnDTO>> UpdateOrderStatusAsync(Guid orderId, string statusText);
+
+        Task<Result<OrderToReturnDTO>> CancelMyOrderAsync(Guid orderId, string userId);
     }
 }

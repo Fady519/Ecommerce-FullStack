@@ -138,7 +138,7 @@ namespace E_commerce.IntegrationTests
                     var deliveryId = await db.DeliveryMethods.Select(D => D.ID).FirstAsync();
 
                     var result = await orders.CreateOrderAsync(
-                        new OrderDTO(basketId, deliveryId, new AddressDTO("Test", "User", "Cairo", "Egypt", "1 Test St")),
+                        new OrderDTO(basketId, deliveryId, new AddressDTO("Test", "User", "Cairo", "Egypt", "1 Test St", "01012345678")),
                         userId, email);
                     Assert.True(result.IsSuccess);
                     subTotal = result.Value.SubTotal;

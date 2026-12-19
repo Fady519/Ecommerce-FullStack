@@ -15,6 +15,8 @@
 
         public string LastName { get; set; } = default!;
 
+        public string? Phone { get; set; }
+
         // RS 
         public ApplicationUser User { get; set; } = default!;
 

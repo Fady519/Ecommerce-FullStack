@@ -30,7 +30,7 @@ namespace E_commerce.Services
 
             var validOrders = orders.Where(o => o.Status != OrderStatus.Cancelled).ToList();
 
-            var totalSales = validOrders.Sum(o => o.SubTotal);
+            var totalSales = validOrders.Sum(o => (o.SubTotal - o.Discount));
             var totalOrders = validOrders.Count;
 
             var topSelling = validOrders
@@ -62,7 +62,7 @@ namespace E_commerce.Services
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var salesByDay = validOrders
                 .GroupBy(o => DateOnly.FromDateTime(o.OrderDate.UtcDateTime))
-                .ToDictionary(g => g.Key, g => g.Sum(o => o.SubTotal));
+                .ToDictionary(g => g.Key, g => g.Sum(o => (o.SubTotal - o.Discount)));
             var dailySales = Enumerable.Range(0, 7)
                 .Select(offset => today.AddDays(offset - 6))
                 .Select(day => new DailySalesDTO

@@ -19,11 +19,12 @@ import {
   HiOutlineArrowTrendingUp
 } from 'react-icons/hi2';
 import { formatPrice, onImageError, productImage, STORE } from '../../lib/store';
+import AdminCoupons from './AdminCoupons';
 import './AdminDashboard.css';
 
 export default function AdminDashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const validTabs = ['overview', 'products', 'catalog', 'orders', 'customers'];
+  const validTabs = ['overview', 'products', 'catalog', 'orders', 'customers', 'coupons'];
 
   const getInitialTab = () => {
     const paramTab = searchParams.get('tab');
@@ -41,15 +42,16 @@ export default function AdminDashboard() {
     localStorage.setItem('adminActiveTab', tab);
   };
 
+  // The tab follows the URL (?tab=...), e.g. when going back in history.
+  const urlTab = searchParams.get('tab');
+  if (urlTab && validTabs.includes(urlTab) && urlTab !== activeTab) {
+    setActiveTabState(urlTab);
+  }
   useEffect(() => {
-    const currentParam = searchParams.get('tab');
-    if (currentParam && validTabs.includes(currentParam) && currentParam !== activeTab) {
-      setActiveTabState(currentParam);
-      localStorage.setItem('adminActiveTab', currentParam);
-    } else if (!currentParam && activeTab) {
-      setSearchParams({ tab: activeTab }, { replace: true });
-    }
-  }, [searchParams]);
+    if (urlTab && validTabs.includes(urlTab)) localStorage.setItem('adminActiveTab', urlTab);
+    else setSearchParams({ tab: activeTab }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlTab]);
 
   const [loading, setLoading] = useState(false);
 
@@ -448,6 +450,12 @@ export default function AdminDashboard() {
           onClick={() => setActiveTab('customers')}
         >
           <HiOutlineUsers /> Customers ({customersList.length})
+        </button>
+        <button
+          className={`admin_tab_btn ${activeTab === 'coupons' ? 'active' : ''}`}
+          onClick={() => setActiveTab('coupons')}
+        >
+          <HiOutlineTag /> Discount codes
         </button>
       </div>
 
@@ -994,6 +1002,8 @@ export default function AdminDashboard() {
       )}
 
       {/* TAB 5: CUSTOMERS */}
+      {activeTab === 'coupons' && <AdminCoupons />}
+
       {activeTab === 'customers' && (
         <div className="tab_content_view">
           <div className="admin_section_card">
@@ -1057,6 +1067,20 @@ export default function AdminDashboard() {
                 <span>Shipping Method</span>
                 <strong>{viewingOrder.deliveryMethod || 'Standard Delivery'}</strong>
               </div>
+              <div className="order_detail_col">
+                <span>Phone</span>
+                <strong>{viewingOrder.address?.phone || '—'}</strong>
+              </div>
+              <div className="order_detail_col">
+                <span>Payment</span>
+                <strong>{viewingOrder.paymentMethod === 'Card' ? 'Card (Stripe)' : 'Cash on delivery'}</strong>
+              </div>
+              {viewingOrder.discount > 0 && (
+                <div className="order_detail_col">
+                  <span>Discount</span>
+                  <strong>{viewingOrder.couponCode}: −{formatPrice(viewingOrder.discount)}</strong>
+                </div>
+              )}
               <div className="order_detail_col">
                 <span>Total Amount</span>
                 <strong style={{ color: 'var(--main-color)', fontSize: '16px' }}>

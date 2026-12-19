@@ -34,6 +34,11 @@ namespace E_commerce.Shared.DTOs.ProductDTOs
         /// <summary>false = hidden from the shop (only the admin console lists it).</summary>
         public bool IsActive { get; set; }
 
+        /// <summary>Average of the customers' reviews, 0 when there are none.</summary>
+        public decimal RatingAverage { get; set; }
+
+        public int RatingCount { get; set; }
+
 
 
 

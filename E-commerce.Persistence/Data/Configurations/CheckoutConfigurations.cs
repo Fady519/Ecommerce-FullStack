@@ -75,6 +75,7 @@ namespace E_commerce.Persistence.Data.Configurations
             builder.Property(X => X.City).HasMaxLength(50);
             builder.Property(X => X.Country).HasMaxLength(50);
             builder.Property(X => X.Street).HasMaxLength(100);
+            builder.Property(X => X.Phone).HasMaxLength(20);
 
             // One saved address per user, deleted together with the user.
             builder.HasOne(X => X.User)

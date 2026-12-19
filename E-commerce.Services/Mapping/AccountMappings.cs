@@ -7,7 +7,7 @@ namespace E_commerce.Services.Mapping
     public static class AccountMappings
     {
         public static AddressDTO ToDto(this Address address) =>
-            new(address.FirstName, address.LastName, address.City, address.Country, address.Street);
+            new(address.FirstName, address.LastName, address.City, address.Country, address.Street, address.Phone);
 
         public static void CopyFrom(this Address address, AddressDTO dto)
         {
@@ -16,6 +16,7 @@ namespace E_commerce.Services.Mapping
             address.City = dto.City.Trim();
             address.Country = dto.Country.Trim();
             address.Street = dto.Street.Trim();
+            address.Phone = AddressDTO.NormalizePhone(dto.Phone);
         }
     }
 }

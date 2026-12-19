@@ -1,4 +1,3 @@
-/* global process */
 import { test, expect } from '@playwright/test';
 
 // Accounts used by the scenarios. The demo customer is public (it is listed in the README);

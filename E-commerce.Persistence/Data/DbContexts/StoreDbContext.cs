@@ -25,6 +25,8 @@ namespace E_commerce.Persistence.Data.DbContexts
         public DbSet<CustomerBasket> Baskets => Set<CustomerBasket>();
         public DbSet<BasketItem> BasketItems => Set<BasketItem>();
         public DbSet<Address> Addresses => Set<Address>();
+        public DbSet<ProductReview> ProductReviews => Set<ProductReview>();
+        public DbSet<Coupon> Coupons => Set<Coupon>();
 
         protected override void OnModelCreating(ModelBuilder builder)
         {

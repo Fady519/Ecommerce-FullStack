@@ -6,6 +6,7 @@ import Product from '../../components/slideProducts/Product';
 import SlideProductLoading, { ProductCardSkeleton } from '../../components/slideProducts/SlideProductLoading';
 import { api } from '../../services/api';
 import { asList } from '../../lib/store';
+import ScrollRow from '../../components/ScrollRow';
 import './CategoryPage.css';
 
 const PAGE_SIZE = 24;
@@ -132,13 +133,13 @@ export default function CategoryPage() {
           <p>{subtitle}</p>
         </header>
 
-        <div className="catalog_chips" role="list">
+        <ScrollRow className="catalog_chips" label="Categories">
           <Link role="listitem" to={`/category/all${sort ? `?sort=${sort}` : ''}`} className={`chip ${!typeId && !routeBrand ? 'active' : ''}`}>All</Link>
           {(types || []).map((t) => (
             <Link role="listitem" key={t.id} to={`/category/${encodeURIComponent(t.name)}${sort ? `?sort=${sort}` : ''}`}
               className={`chip ${typeId === t.id ? 'active' : ''}`}>{t.name}</Link>
           ))}
-        </div>
+        </ScrollRow>
 
         <div className="catalog_toolbar">
           <p className="catalog_count" aria-live="polite">

@@ -62,32 +62,31 @@ const toBasketLine = (item) => ({ id: Number(item.id), quantity: Number(item.qua
 export default function CartProvider({ children }) {
   const { user } = useContext(AuthContext);
   const userKey = keyFor(user);
+  // A new store for each account: signing in or out starts it again with that account's cart.
+  return <CartStore key={userKey} userKey={userKey}>{children}</CartStore>;
+}
+
+function CartStore({ userKey, children }) {
   const isGuest = userKey === GUEST;
 
+  // A signed-in shopper also gets whatever they put in the cart and wishlist as a guest.
   const [basketId, setBasketId] = useState(() => basketIdFor(userKey));
-  const [cartItems, setCartItems] = useState(() => read(`cart_${userKey}`, []));
-  const [favorites, setFavorites] = useState(() => read(`favorites_${userKey}`, []));
-  const prevKeyRef = useRef(userKey);
+  const [cartItems, setCartItems] = useState(() => (isGuest
+    ? read(`cart_${GUEST}`, [])
+    : merge(read(`cart_${userKey}`, []), read(`cart_${GUEST}`, []))));
+  const [favorites, setFavorites] = useState(() => {
+    const own = read(`favorites_${userKey}`, []);
+    if (isGuest) return own;
+    return [...own, ...read(`favorites_${GUEST}`, []).filter((f) => !own.some((x) => x.id === f.id))];
+  });
   const savedOnServerRef = useRef(false);
 
-  // Switching account (sign in / sign out) loads that account's cart; signing in also brings the guest cart along.
+  // The guest's cart now lives in the account (it was copied above and is saved below).
   useEffect(() => {
-    const prevKey = prevKeyRef.current;
-    if (prevKey === userKey) return;
-    prevKeyRef.current = userKey;
-
-    let items = read(`cart_${userKey}`, []);
-    let favs = read(`favorites_${userKey}`, []);
-    if (prevKey === GUEST && userKey !== GUEST) {
-      items = merge(items, read(`cart_${GUEST}`, []));
-      favs = [...favs, ...read(`favorites_${GUEST}`, []).filter((f) => !favs.some((x) => x.id === f.id))];
-      localStorage.removeItem(`cart_${GUEST}`);
-      localStorage.removeItem(`favorites_${GUEST}`);
-    }
-    setBasketId(basketIdFor(userKey));
-    setCartItems(items);
-    setFavorites(favs);
-  }, [userKey]);
+    if (isGuest) return;
+    localStorage.removeItem(`cart_${GUEST}`);
+    localStorage.removeItem(`favorites_${GUEST}`);
+  }, [isGuest]);
 
   const syncBasket = useCallback(async (id, items) => {
     try {

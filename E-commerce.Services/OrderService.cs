@@ -32,6 +32,9 @@ namespace E_commerce.Services
         {
             
             var OrderAddress = orderDTO.AddressDTO.ToEntity();
+            // The courier needs a phone number (the saved address may not have one, the order must).
+            if (OrderAddress.Phone is null)
+                return Errors.Validation("Order.PhoneRequired", "Add a mobile number so the courier can reach you.");
 
             var Basket = await _basketRepository.GetBasketAsync(orderDTO.BasketId);
             if (Basket == null || !Basket.CanBeUsedBy(userId)) return Errors.NotFound("Basket.NotFound", $"the basket with id : {orderDTO.BasketId} is null");
@@ -64,6 +67,8 @@ namespace E_commerce.Services
                         return Errors.Conflict("Order.AlreadyPaid", "This payment already belongs to an order that was paid.");
                     foreach (var oldItem in ExistOrder.Items)
                         await UnitOfWork.ReleaseStockAsync(oldItem.Product.ProductId, oldItem.Quantity);
+                    if (ExistOrder.CouponCode is not null)
+                        await UnitOfWork.ReleaseCouponAsync(ExistOrder.CouponCode);
                     OrderRepo.Remove(ExistOrder);
                 }
             }
@@ -80,6 +85,20 @@ namespace E_commerce.Services
 
             List<OrderItem> OrderItems = Basket.Items.Select(item => CreateOrderItem(item, item.Product)).ToList();
             var SubTotal = OrderItems.Sum(I => I.Price * I.Quantity);
+
+            // Coupon: checked against the real subtotal, and its use is counted atomically (it can't pass its limit).
+            string? couponCode = null;
+            decimal discount = 0;
+            if (!string.IsNullOrWhiteSpace(orderDTO.CouponCode))
+            {
+                var found = await CouponService.FindUsableAsync(UnitOfWork, orderDTO.CouponCode, SubTotal);
+                if (found.IsFailure) return found.Errors.ToList();
+                if (!await UnitOfWork.TryUseCouponAsync(found.Value.ID))
+                    return Errors.Validation("Coupon.UsedUp", "This code has just been used up.");
+                couponCode = found.Value.Code;
+                discount = found.Value.DiscountFor(SubTotal);
+            }
+
             var Order = new Order()
             {
                 UserId = userId,
@@ -88,6 +107,8 @@ namespace E_commerce.Services
                 DeliveryMethod = DeliveryMethod,
                 Items = OrderItems,
                 SubTotal = SubTotal,
+                CouponCode = couponCode,
+                Discount = discount,
                 PaymentMethod = paymentMethod,
                 PaymentIntentId = paymentMethod == PaymentMethod.Card ? Basket.PaymentIntentId : null,
                 Status = OrderStatus.Pending
@@ -184,17 +205,40 @@ namespace E_commerce.Services
                 return Errors.Conflict("Order.InvalidTransition", $"An order can't go from {Order.Status} to {status}.");
 
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
-            // A cancelled order gives its pieces back to the stock.
             if (status == OrderStatus.Cancelled)
-            {
-                foreach (var item in Order.Items)
-                    await UnitOfWork.ReleaseStockAsync(item.Product.ProductId, item.Quantity);
-            }
+                await ReleaseAsync(Order);
             Order.Status = status;
             UnitOfWork.GetRepository<Order, Guid>().Update(Order);
             await UnitOfWork.SaveChangesAsync();
             await transaction.CommitAsync();
             return Order.ToDto(_pictures);
+        }
+
+        /// <summary>The customer cancels their own order while it hasn't been paid or shipped yet.</summary>
+        public async Task<Result<OrderToReturnDTO>> CancelMyOrderAsync(Guid orderId, string userId)
+        {
+            var Order = await UnitOfWork.GetRepository<Order, Guid>().GetById(new OrderSpecifications(orderId, userId));
+            if (Order is null)
+                return Errors.NotFound("Order Not Found");
+            if (Order.Status is not (OrderStatus.Pending or OrderStatus.PaymentFailed))
+                return Errors.Conflict("Order.CannotCancel", "This order can no longer be cancelled. Please contact us.");
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+            await ReleaseAsync(Order);
+            Order.Status = OrderStatus.Cancelled;
+            UnitOfWork.GetRepository<Order, Guid>().Update(Order);
+            await UnitOfWork.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return Order.ToDto(_pictures);
+        }
+
+        /// <summary>A cancelled order gives its pieces back to the stock and its coupon use back.</summary>
+        private async Task ReleaseAsync(Order order)
+        {
+            foreach (var item in order.Items)
+                await UnitOfWork.ReleaseStockAsync(item.Product.ProductId, item.Quantity);
+            if (order.CouponCode is not null)
+                await UnitOfWork.ReleaseCouponAsync(order.CouponCode);
         }
 
         private static OrderItem CreateOrderItem(Domain.Entities.BasketModule.BasketItem item, Product product)

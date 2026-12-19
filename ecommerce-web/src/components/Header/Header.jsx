@@ -1,8 +1,9 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   HiOutlineHeart, HiOutlineShoppingBag, HiOutlineSun, HiOutlineMoon, HiOutlineUser,
   HiOutlineBars3, HiXMark, HiOutlineArrowRightOnRectangle, HiOutlineCube, HiOutlineShieldCheck,
+  HiChevronLeft, HiChevronRight,
 } from 'react-icons/hi2';
 import { CartContext } from '../Context/CartContext';
 import { ThemeContext } from '../Context/ThemeContext';
@@ -24,6 +25,8 @@ export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef(null);
+  const catRowRef = useRef(null);
+  const [catEdges, setCatEdges] = useState({ left: false, right: false });
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -36,7 +39,35 @@ export default function Header() {
     return () => window.removeEventListener('catalog-updated', load);
   }, []);
 
-  useEffect(() => { setMenuOpen(false); setAccountOpen(false); }, [location]);
+  // Menus close when the page changes (adjusted while rendering, no extra effect pass).
+  const [seenLocation, setSeenLocation] = useState(location);
+  if (seenLocation !== location) {
+    setSeenLocation(location);
+    setMenuOpen(false);
+    setAccountOpen(false);
+  }
+
+  // Show the arrows only on the side that still has hidden categories.
+  const updateCatEdges = useCallback(() => {
+    const el = catRowRef.current;
+    if (!el) return;
+    setCatEdges({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+  }, []);
+  useEffect(() => {
+    const el = catRowRef.current;
+    if (!el) return undefined;
+    // Fires once right away and again whenever the bar changes size.
+    const observer = new ResizeObserver(updateCatEdges);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [types, updateCatEdges]);
+
+  // Keep the current category in view.
+  useEffect(() => {
+    catRowRef.current?.querySelector('.cat_link.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [location.pathname, types]);
+
+  const scrollCats = (direction) => catRowRef.current?.scrollBy({ left: direction * 320, behavior: 'smooth' });
 
   useEffect(() => {
     const close = (e) => { if (accountRef.current && !accountRef.current.contains(e.target)) setAccountOpen(false); };
@@ -111,7 +142,13 @@ export default function Header() {
       </div>
 
       <nav className="header_categories" aria-label="Categories">
-        <div className="container cat_row">
+        <div className="container cat_wrap">
+          {catEdges.left && (
+            <button type="button" className="cat_arrow left" onClick={() => scrollCats(-1)} aria-label="More categories on the left">
+              <HiChevronLeft />
+            </button>
+          )}
+          <div className="cat_row" ref={catRowRef} onScroll={updateCatEdges}>
           <NavLink to="/category/all" className={({ isActive }) => `cat_link strong ${isActive ? 'active' : ''}`}>Shop all</NavLink>
           {types.map((t) => (
             <Link key={t.id} to={`/category/${encodeURIComponent(t.name)}`}
@@ -119,6 +156,12 @@ export default function Header() {
               {t.name}
             </Link>
           ))}
+          </div>
+          {catEdges.right && (
+            <button type="button" className="cat_arrow right" onClick={() => scrollCats(1)} aria-label="More categories on the right">
+              <HiChevronRight />
+            </button>
+          )}
         </div>
       </nav>
 

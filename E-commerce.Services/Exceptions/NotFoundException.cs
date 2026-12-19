@@ -27,4 +27,6 @@ namespace E_commerce.Services.Exceptions
     public abstract class BadRequestException(string Message) : Exception(Message);
 
     public sealed class InvalidImageException(string message) : BadRequestException(message);
+
+    public sealed class InvalidCouponException(string message) : BadRequestException(message);
 }

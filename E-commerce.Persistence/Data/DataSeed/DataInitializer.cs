@@ -22,6 +22,8 @@ namespace E_commerce.Persistence.Data.DataSeed
         /// <summary>Products of the full catalog keep their pictures here; finding one means the catalog was added.</summary>
         public const string CatalogPicturePrefix = "images/catalog/";
 
+        public const string WelcomeCoupon = "WELCOME10";
+
         /// <summary>Old category names and what they are called now.</summary>
         private static readonly Dictionary<string, string> RenamedTypes = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -50,6 +52,16 @@ namespace E_commerce.Persistence.Data.DataSeed
             // No try/catch on purpose: if seeding fails the app must NOT start half-empty and hide the error.
             if (!await dbContext.DeliveryMethods.AnyAsync())
                 dbContext.DeliveryMethods.AddRange(await ReadAsync<DeliveryMethod>("delivery.json"));
+
+            // A first coupon so the checkout's discount field has something real to try; the admin manages the rest.
+            if (!await dbContext.Coupons.AnyAsync())
+                dbContext.Coupons.Add(new Coupon
+                {
+                    Code = WelcomeCoupon,
+                    Description = "10% off orders of EGP 500 or more",
+                    PercentOff = 10,
+                    MinSubtotal = 500,
+                });
 
             var catalogMissing = !await dbContext.Products.AnyAsync(P => P.PictureUrl.StartsWith(CatalogPicturePrefix));
             if (catalogMissing)

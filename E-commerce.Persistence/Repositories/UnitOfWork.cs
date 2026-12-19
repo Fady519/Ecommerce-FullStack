@@ -1,5 +1,6 @@
 using E_commerce.Domain.Contracts;
 using E_commerce.Domain.Entities;
+using E_commerce.Domain.Entities.OrderModule;
 using E_commerce.Domain.Entities.ProductModule;
 using E_commerce.Persistence.Data.DbContexts;
 using Microsoft.EntityFrameworkCore;
@@ -42,6 +43,38 @@ namespace E_commerce.Persistence.Repositories
             await dbContext.Products
                 .Where(p => p.ID == productId)
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.Stock, p => p.Stock + quantity));
+        }
+
+        public async Task<bool> TryUseCouponAsync(int couponId)
+        {
+            var changed = await dbContext.Coupons
+                .Where(c => c.ID == couponId && c.IsActive && (c.MaxUses == null || c.Uses < c.MaxUses))
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Uses, c => c.Uses + 1));
+            return changed == 1;
+        }
+
+        public async Task ReleaseCouponAsync(string code)
+        {
+            await dbContext.Coupons
+                .Where(c => c.Code == code && c.Uses > 0)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Uses, c => c.Uses - 1));
+        }
+
+        public Task<bool> HasReceivedProductAsync(string userId, int productId) =>
+            dbContext.Orders.AnyAsync(o => o.UserId == userId
+                && o.Status == OrderStatus.Delivered
+                && o.Items.Any(i => i.Product.ProductId == productId));
+
+        public async Task RefreshRatingAsync(int productId)
+        {
+            var reviews = dbContext.ProductReviews.Where(r => r.ProductId == productId);
+            var count = await reviews.CountAsync();
+            var average = count == 0 ? 0m : Math.Round((decimal)await reviews.AverageAsync(r => r.Rating), 2);
+            await dbContext.Products
+                .Where(p => p.ID == productId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(p => p.RatingCount, count)
+                    .SetProperty(p => p.RatingAverage, average));
         }
 
         public async Task<ActiveCatalogSummary> GetActiveCatalogSummaryAsync()

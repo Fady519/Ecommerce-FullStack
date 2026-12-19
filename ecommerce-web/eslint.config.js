@@ -24,6 +24,15 @@ export default defineConfig([
     },
     rules: {
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // A context object is exported next to its provider on purpose.
+      'react-refresh/only-export-components': ['error', {
+        allowConstantExport: true,
+        allowExportNames: ['AuthContext', 'CartContext', 'ThemeContext', 'MAX_PER_LINE'],
+      }],
     },
+  },
+  {
+    files: ['src/test/**', 'e2e/**', 'scripts/**', '*.config.js'],
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
   },
 ])

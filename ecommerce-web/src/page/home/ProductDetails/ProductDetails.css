@@ -24,6 +24,8 @@
 .pd_brand { font-size: 13px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
 .pd_brand:hover { text-decoration: underline; }
 .pd_name { font-family: var(--font-display); font-weight: 600; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.1; margin: 10px 0 14px; }
+.pd_rating { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); margin: -4px 0 12px; }
+.pd_rating:hover span { text-decoration: underline; }
 .pd_price { font-size: 26px; font-weight: 700; color: var(--text); }
 .pd_stock { margin-top: 8px; font-size: 14px; font-weight: 500; color: var(--success); }
 .pd_stock.low { color: var(--warning); }

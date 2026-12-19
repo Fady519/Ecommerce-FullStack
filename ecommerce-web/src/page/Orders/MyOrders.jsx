@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { HiOutlineCube, HiOutlineTruck, HiOutlineMapPin } from 'react-icons/hi2';
+import toast from 'react-hot-toast';
+import { HiOutlineCube, HiOutlineTruck, HiOutlineMapPin, HiOutlinePhone, HiOutlineTag } from 'react-icons/hi2';
 import PageTransition from '../../components/PageTransition';
 import { api } from '../../services/api';
 import { formatPrice, onImageError, productImage } from '../../lib/store';
@@ -22,6 +23,21 @@ const date = (value) => new Date(value).toLocaleDateString('en-GB', { day: 'nume
 export default function MyOrders() {
   const [orders, setOrders] = useState([]);
   const [state, setState] = useState('loading');
+  const [cancelling, setCancelling] = useState(null);
+
+  const cancel = async (order) => {
+    if (!window.confirm('Cancel this order? The items go back on sale and any discount code can be used again.')) return;
+    setCancelling(order.id);
+    try {
+      const updated = await api.orders.cancel(order.id);
+      setOrders((list) => list.map((o) => (o.id === order.id ? updated : o)));
+      toast.success('Your order was cancelled');
+    } catch (err) {
+      toast.error(err?.message || 'The order could not be cancelled');
+    } finally {
+      setCancelling(null);
+    }
+  };
 
   useEffect(() => {
     api.orders.getAll()
@@ -87,6 +103,13 @@ export default function MyOrders() {
                 <footer className="order_foot">
                   <span><HiOutlineTruck /> {order.deliveryMethod} delivery</span>
                   {order.address && <span><HiOutlineMapPin /> {order.address.street}, {order.address.city}</span>}
+                  {order.address?.phone && <span><HiOutlinePhone /> {order.address.phone}</span>}
+                  {order.discount > 0 && <span><HiOutlineTag /> {order.couponCode}: −{formatPrice(order.discount)}</span>}
+                  {['Pending', 'PaymentFailed'].includes(order.orderStatus) && (
+                    <button type="button" className="order_cancel" onClick={() => cancel(order)} disabled={cancelling === order.id}>
+                      {cancelling === order.id ? 'Cancelling…' : 'Cancel order'}
+                    </button>
+                  )}
                 </footer>
               </article>
             );

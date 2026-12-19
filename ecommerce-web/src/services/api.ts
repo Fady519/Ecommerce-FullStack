@@ -8,7 +8,13 @@ import type {
   DeliveryMethodDto,
   OrderToReturnDto,
   DashboardStatisticsDto,
-  CatalogStatsDto
+  CatalogStatsDto,
+  AddressDto,
+  ProductReviewsDto,
+  ReviewDto,
+  CouponPreviewDto,
+  CouponDto,
+  CreateCouponDto
 } from '../types/api';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
@@ -135,7 +141,7 @@ export const api = {
 
   // Orders
   orders: {
-    create: (order: { basketId: string; deliveryMethodId: number; addressDTO: any; paymentMethod?: string }) =>
+    create: (order: { basketId: string; deliveryMethodId: number; addressDTO: AddressDto; paymentMethod?: string; couponCode?: string }) =>
       request<OrderToReturnDto>('/order', {
         method: 'POST',
         body: JSON.stringify(order),
@@ -143,12 +149,35 @@ export const api = {
     getAll: () => request<OrderToReturnDto[]>('/order'),
     getById: (id: string) => request<OrderToReturnDto>(`/order/${id}`),
     getDeliveryMethods: () => request<DeliveryMethodDto[]>('/order/DeliveryMethods'),
+    /** The customer cancels their own order while it is not paid or shipped. */
+    cancel: (id: string) => request<OrderToReturnDto>(`/order/${id}/cancel`, { method: 'POST' }),
+  },
+
+  // The signed-in customer's saved delivery address (404 until the first order).
+  account: {
+    getAddress: () => request<AddressDto>('/account/address'),
+    saveAddress: (address: AddressDto) =>
+      request<AddressDto>('/account/address', { method: 'PUT', body: JSON.stringify(address) }),
+  },
+
+  // Product reviews (reading is public; writing needs a delivered order with the product).
+  reviews: {
+    get: (productId: number) => request<ProductReviewsDto>(`/products/${productId}/reviews`),
+    write: (productId: number, review: { rating: number; comment?: string }) =>
+      request<ReviewDto>(`/products/${productId}/reviews`, { method: 'PUT', body: JSON.stringify(review) }),
+    deleteMine: (productId: number) => request<void>(`/products/${productId}/reviews`, { method: 'DELETE' }),
+  },
+
+  // Discount codes at checkout.
+  coupons: {
+    preview: (code: string, subtotal: number) =>
+      request<CouponPreviewDto>(`/coupons/${encodeURIComponent(code.trim())}?subtotal=${subtotal}`),
   },
 
   // Payments (Stripe)
   payment: {
-    createOrUpdateIntent: (basketId: string) =>
-      request<CustomerBasketDto>(`/Payment/${basketId}`, {
+    createOrUpdateIntent: (basketId: string, couponCode?: string) =>
+      request<CustomerBasketDto>(`/Payment/${basketId}${couponCode ? `?couponCode=${encodeURIComponent(couponCode)}` : ''}`, {
         method: 'POST',
       }),
   },
@@ -200,5 +229,12 @@ export const api = {
     },
     deleteType: (id: number) =>
       request<boolean>(`/admin/catalog/types/${id}`, { method: 'DELETE' }),
+    getCoupons: () => request<CouponDto[]>('/admin/coupons'),
+    createCoupon: (coupon: CreateCouponDto) =>
+      request<CouponDto>('/admin/coupons', { method: 'POST', body: JSON.stringify(coupon) }),
+    setCouponActive: (id: number, isActive: boolean) =>
+      request<CouponDto>(`/admin/coupons/${id}`, { method: 'PATCH', body: JSON.stringify({ isActive }) }),
+    deleteCoupon: (id: number) => request<void>(`/admin/coupons/${id}`, { method: 'DELETE' }),
+    deleteReview: (id: number) => request<void>(`/admin/reviews/${id}`, { method: 'DELETE' }),
   }
 };
