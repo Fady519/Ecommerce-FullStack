@@ -103,7 +103,7 @@ export default function CategoryPage() {
 
   const title = routeType?.name || routeBrand?.name || 'All products';
   const subtitle = routeType
-    ? `Browse every ${routeType.name.toLowerCase()} we have in stock.`
+    ? `Our ${routeType.name.toLowerCase()} collection, with live stock and prices in EGP.`
     : routeBrand ? `Everything from ${routeBrand.name} at Velora.` : 'The whole store in one place. Filter by category or brand.';
   const activeBrand = brands?.find((b) => b.id === brandId);
 

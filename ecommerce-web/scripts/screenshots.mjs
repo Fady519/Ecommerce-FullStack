@@ -8,16 +8,23 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const site = (process.argv[2] || 'https://ecommerce-full-stack-nine.vercel.app').replace(/\/$/, '');
+const api = (process.env.API_URL || 'https://ecommercesolution.runasp.net').replace(/\/$/, '');
 const out = resolve(import.meta.dirname, '../../docs/screenshots');
 mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge' });
-const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
-await context.addInitScript(() => localStorage.setItem('theme', 'light'));
-const page = await context.newPage();
 
-async function shot(path, file, { wait, theme } = {}) {
-  if (theme) await page.evaluate((t) => localStorage.setItem('theme', t), theme);
+/** A fresh browser context with the theme (and optionally a signed-in user) set before the site loads. */
+async function newPage(theme, user) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  await context.addInitScript(([t, u]) => {
+    localStorage.setItem('theme', t);
+    if (u) { localStorage.setItem('token', u.token); localStorage.setItem('user', JSON.stringify(u)); }
+  }, [theme, user || null]);
+  return context.newPage();
+}
+
+async function shot(page, path, file, wait) {
   await page.goto(site + path, { waitUntil: 'networkidle' });
   if (wait) await page.locator(wait).first().waitFor({ timeout: 20000 });
   // Let lazy images load.
@@ -30,30 +37,32 @@ async function shot(path, file, { wait, theme } = {}) {
   console.log('saved', file);
 }
 
-await shot('/', '01_home.png', { wait: '.hero_tile img' });
-await shot('/category/all', '02_catalog.png', { wait: '.product_card img' });
-await shot('/category/Smartphones', '06_dark_mode.png', { wait: '.product_card img', theme: 'dark' });
-await page.evaluate(() => localStorage.setItem('theme', 'light'));
+const light = await newPage('light');
+await shot(light, '/', '01_home.png', '.hero_tile img');
+await shot(light, '/category/all', '02_catalog.png', '.product_card img');
+
 // A smartphone makes a clean product shot.
-const firstId = await page.evaluate(async (api) => {
-  try {
-    const types = await (await fetch(api + '/api/products/types')).json();
-    const phones = types.find((t) => t.name === 'Smartphones');
-    const res = await fetch(`${api}/api/products?pageSize=1${phones ? `&typeId=${phones.id}` : ''}`);
-    return (await res.json()).data?.[0]?.id ?? null;
-  } catch {
-    return null;
-  }
-}, process.env.API_URL || 'https://ecommercesolution.runasp.net');
-await shot(`/products/${firstId || 1}`, '05_product_details.png', { wait: '.pd_media img' });
+const types = await (await fetch(`${api}/api/products/types`)).json();
+const phones = types.find((t) => t.name === 'Smartphones');
+const firstPhone = (await (await fetch(`${api}/api/products?pageSize=1${phones ? `&typeId=${phones.id}` : ''}`)).json()).data?.[0];
+await shot(light, `/products/${firstPhone?.id || 1}`, '05_product_details.png', '.pd_media img');
+
+const dark = await newPage('dark');
+await shot(dark, '/category/Smartphones', '06_dark_mode.png', '.product_card img');
 
 if (process.env.SHOT_ADMIN_EMAIL && process.env.SHOT_ADMIN_PASSWORD) {
-  await page.goto(site + '/login');
-  await page.fill('input[type="email"]', process.env.SHOT_ADMIN_EMAIL);
-  await page.fill('input[type="password"]', process.env.SHOT_ADMIN_PASSWORD);
-  await page.locator('input[type="password"]').press('Enter');
-  await page.getByRole('button', { name: /^Hi,/ }).waitFor({ timeout: 15000 });
-  await shot('/admin', '03_admin_dashboard.png', { wait: '.admin_stats_grid' });
+  // Sign in through the API (the password goes only to the store's own API) and open the console as that user.
+  const res = await fetch(`${api}/api/authentication/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: process.env.SHOT_ADMIN_EMAIL.trim(), password: process.env.SHOT_ADMIN_PASSWORD }),
+  });
+  if (!res.ok) {
+    console.log(`admin sign-in refused: HTTP ${res.status}${res.status === 401 ? ' (wrong email or password)' : ''}${res.status === 429 ? ' (too many attempts, wait a minute)' : ''}`);
+  } else {
+    const admin = await newPage('light', await res.json());
+    await shot(admin, '/admin', '03_admin_dashboard.png', '.admin_stats_grid');
+  }
 } else {
   console.log('admin screenshot skipped (no SHOT_ADMIN_EMAIL / SHOT_ADMIN_PASSWORD)');
 }
